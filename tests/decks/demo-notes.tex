@@ -1,0 +1,35 @@
+% Demo / test deck: beamer notes on the second screen (pages twice as wide).
+\documentclass{beamer}
+\usetheme{Boadilla}
+\usepackage{pgfpages}
+\setbeameroption{show notes on second screen=right}
+\title{Notes on a Second Screen}
+\author{Test Author}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+  \note{Welcome everyone. Introduce yourself and the topic.}
+\end{frame}
+
+\begin{frame}{Motivation}
+  \begin{itemize}
+    \item<1-> Why this matters
+    \item<2-> What is missing today
+  \end{itemize}
+  \note{Spend about two minutes here. Mention the survey numbers.}
+\end{frame}
+
+\begin{frame}{Method}
+  We combine $A$ and $B$ to obtain $C = A \otimes B$.
+  \note{Explain the tensor product on the whiteboard if asked.}
+\end{frame}
+
+\begin{frame}{Summary}
+  Short summary slide.
+  \note{Thank the audience and invite questions.}
+\end{frame}
+
+\end{document}

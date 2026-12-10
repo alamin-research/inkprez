@@ -1,0 +1,69 @@
+% Demo / test deck: overlays (\pause, \only, <n->), TikZ, math and hyperlinks.
+\documentclass[aspectratio=169]{beamer}
+\usetheme{Madrid}
+\usepackage{tikz}
+\title{InkBeam Demo Deck}
+\subtitle{Overlays, figures and links}
+\author{Test Author}
+\date{\today}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{Incremental bullet points}
+  \begin{itemize}
+    \item<1-> First point appears immediately
+    \item<2-> Second point on the next overlay
+    \item<3-> Third point on the last overlay
+  \end{itemize}
+  \vfill
+  \onslide<3>{\hyperlink{results}{\beamerbutton{Jump to results}}}
+\end{frame}
+
+\begin{frame}{A figure to annotate}
+  \centering
+  \begin{tikzpicture}[scale=1.1]
+    \draw[->] (-0.2,0) -- (6,0) node[right] {$t$};
+    \draw[->] (0,-0.2) -- (0,3.6) node[above] {$f(t)$};
+    \draw[thick,blue,domain=0:5.6,samples=80] plot (\x,{1.6+1.2*sin(\x r)*exp(-0.15*\x)});
+    \fill[red] (1.57,2.65) circle (2pt) node[above right] {peak};
+  \end{tikzpicture}
+  \[
+    f(t) = 1.6 + 1.2\, e^{-0.15 t}\sin t
+  \]
+\end{frame}
+
+\begin{frame}{Build-up with \texttt{\textbackslash pause}}
+  Step one: state the problem.
+  \pause
+
+  Step two: sketch the idea.
+  \pause
+
+  Step three: conclude.
+\end{frame}
+
+\begin{frame}{Replacing content with \texttt{\textbackslash only}}
+  \only<1>{\Large Version A of the diagram}
+  \only<2>{\Large Version B of the diagram}
+\end{frame}
+
+\begin{frame}[label=results]{Results}
+  \begin{columns}
+    \column{0.5\textwidth}
+    \begin{block}{Finding}
+      The method converges in $\mathcal{O}(n \log n)$.
+    \end{block}
+    \column{0.5\textwidth}
+    External link: \href{https://www.ctan.org/pkg/beamer}{beamer on CTAN}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Thank you}
+  \centering \Huge Questions?
+\end{frame}
+
+\end{document}

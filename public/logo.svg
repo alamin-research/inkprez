@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b4bff"/>
+      <stop offset="1" stop-color="#1fa2ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="url(#bg)"/>
+  <!-- slide on an easel -->
+  <rect x="186" y="224" width="672" height="440" rx="38" fill="#0b1650" opacity="0.25"/>
+  <g stroke="#ffffff" stroke-width="32" stroke-linecap="round" fill="none">
+    <path d="M512 640V884"/>
+    <path d="M512 704L366 884"/>
+    <path d="M512 704L658 884"/>
+  </g>
+  <rect x="176" y="204" width="672" height="440" rx="38" fill="#ffffff"/>
+  <rect x="234" y="258" width="304" height="48" rx="15" fill="#5b4bff"/>
+  <g fill="#c5cdff">
+    <circle cx="250" cy="372" r="13"/>
+    <rect x="282" y="360" width="300" height="24" rx="12"/>
+    <circle cx="250" cy="434" r="13"/>
+    <rect x="282" y="422" width="236" height="24" rx="12"/>
+    <circle cx="250" cy="496" r="13"/>
+    <rect x="282" y="484" width="270" height="24" rx="12"/>
+  </g>
+  <!-- ink -->
+  <path d="M252 578C322 614 412 530 494 568S634 602 690 542" fill="none" stroke="#ff4d5a" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- pen -->
+  <g transform="translate(690 542) rotate(-45)">
+    <path d="M-2 0L28 -12V12Z" fill="#ff4d5a"/>
+    <path d="M26 -12L78 -32V32L26 12Z" fill="#eef1ff"/>
+    <rect x="76" y="-32" width="66" height="64" fill="#ffcf3a"/>
+    <path d="M140 -32H300A32 32 0 0 1 300 32H140Z" fill="#1b2150"/>
+    <rect x="162" y="-18" width="124" height="10" rx="5" fill="#ffffff" opacity="0.3"/>
+  </g>
+</svg>

@@ -1,0 +1,5 @@
+# Tauri 2.13 needs Rust >= 1.92 and tauri-plugin-dialog 2.9 needs >= 1.94.
+# Pinned here so the machine-wide default toolchain can stay as it is.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

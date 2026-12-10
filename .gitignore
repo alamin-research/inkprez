@@ -1,0 +1,24 @@
+# Generated / heavy folders (junctions to a local build root when the project is in Box)
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Test outputs
+tests/out/
+tests/decks/*.aux
+tests/decks/*.log
+tests/decks/*.nav
+tests/decks/*.out
+tests/decks/*.snm
+tests/decks/*.toc
+tests/decks/*.vrb
+tests/decks/*.fls
+tests/decks/*.fdb_latexmk
+
+# Editors / OS
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.log
