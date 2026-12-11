@@ -1,7 +1,7 @@
 {
   "name": "inkprez",
   "private": true,
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Dual-screen presenter for LaTeX Beamer PDFs with live ink annotations.",
   "type": "module",
   "scripts": {
