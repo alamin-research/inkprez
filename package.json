@@ -20,6 +20,7 @@
     "docs:html": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-docs.ps1 -Format html",
     "docs:pdf": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-docs.ps1 -Format pdf",
     "docs:screenshots": "node scripts/docs-screenshots.mjs",
+    "docs:api": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-api-docs.ps1",
     "test": "node tests/run-unit-tests.mjs"
   },
   "dependencies": {

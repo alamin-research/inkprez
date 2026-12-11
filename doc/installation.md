@@ -14,7 +14,8 @@
 
 The installer is distributed in the **`Installer`** folder of the inkPrez project as
 `inkPrez_<version>_x64-setup.exe`. Next to it are this manual as a PDF
-(`inkPrez_<version>_Manual.pdf`), `SHA256SUMS.txt` and a short `README.txt`. The highest
+(`inkPrez_<version>_Manual.pdf`), the API reference for developers
+(`inkPrez_<version>_API-Reference.pdf`), `SHA256SUMS.txt` and a short `README.txt`. The highest
 version number is the newest.
 
 1. Double-click `inkPrez_<version>_x64-setup.exe`.
@@ -35,7 +36,7 @@ Compare the SHA-256 hash of the installer with the line for that file in
 `SHA256SUMS.txt`, for example in PowerShell:
 
 ```powershell
-Get-FileHash .\inkPrez_0.5.1_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\inkPrez_*_x64-setup.exe -Algorithm SHA256
 ```
 
 ## Open PDFs with inkPrez
@@ -66,6 +67,7 @@ uninstaller offers to delete the application data (your settings and recent file
 | --- | --- |
 | Program | `%LOCALAPPDATA%\inkPrez\inkPrez.exe` (default install folder) |
 | This manual | `%LOCALAPPDATA%\inkPrez\inkPrez Manual.pdf` |
+| API reference (developers) | `%LOCALAPPDATA%\inkPrez\inkPrez API Reference.pdf` |
 | Annotations of a PDF | `<name>.inkprez.json` in the same folder as `<name>.pdf` (see {doc}`reference/annotation-file`) |
 | Settings, recent files | the app's WebView2 profile in `%LOCALAPPDATA%\app.inkprez.presenter` |
 

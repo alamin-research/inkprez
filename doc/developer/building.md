@@ -79,8 +79,8 @@ the PNG sizes), and draws the installer wizard images `nsis-header.bmp` (150×57
 | File | Purpose |
 | --- | --- |
 | `package.json` | npm scripts, dependencies, the version number |
-| `src-tauri/tauri.conf.json` | window, security policy, bundle and installer settings, version |
-| `src-tauri/Cargo.toml` | Rust package, dependencies, release profile, version |
+| `src-tauri/tauri.conf.json` | window, security policy, bundle and installer settings (version: from `package.json`) |
+| `src-tauri/Cargo.toml` | Rust package, dependencies, release profile |
 | `src-tauri/capabilities/default.json` | which Tauri APIs the two windows may use |
 | `vite.config.ts`, `tsconfig.json` | front-end build and type checking |
 | `.readthedocs.yaml`, `doc/conf.py` | documentation |

@@ -1,0 +1,3 @@
+5fdd5f62713387fe695b67f4071de9c7ba2f114a0d1e298d28aa2642d80b1813  inkPrez_0.5.1_API-Reference.pdf
+d7ae619c2473a3124129ed960290dec85e2558ffaa3f29a75083e9480fd33efe  inkPrez_0.5.1_Manual.pdf
+9a9541939467e3bfa58a3a46f1afc75f0bcbbcf0ba7916e19ae87cb7c3bd8179  inkPrez_0.5.1_x64-setup.exe

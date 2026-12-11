@@ -1,6 +1,8 @@
 [package]
 name = "inkprez"
-version = "0.5.1"
+# No version here: the app's version is the one in ../package.json, which tauri.conf.json
+# reads ("version": "../package.json") for the program, its file properties and the
+# installer. Without a version Cargo treats the package as unpublishable, which it is.
 description = "Dual-screen presenter for LaTeX Beamer PDFs with live annotations"
 authors = ["inkPrez"]
 edition = "2021"

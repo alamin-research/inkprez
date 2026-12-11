@@ -1472,7 +1472,7 @@ dependencies = [
 
 [[package]]
 name = "inkprez"
-version = "0.5.1"
+version = "0.0.0"
 dependencies = [
  "percent-encoding",
  "serde",

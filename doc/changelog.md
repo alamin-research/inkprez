@@ -6,6 +6,9 @@
   speed list (0.5× to 2×), a mute button, a volume slider and a **full slide** button
   that enlarges the video to fill the slide (the whole screen on the projector);
   {kbd}`Esc` puts it back. The audience window follows all of them.
+- **API reference:** a reference of the source code, generated with TypeDoc
+  (`npm run docs:api`), as a website and a PDF. The installer includes the PDF as
+  *inkPrez API Reference.pdf*, with a Start menu entry.
 
 ## 0.5.1 - 2026-12-11
 

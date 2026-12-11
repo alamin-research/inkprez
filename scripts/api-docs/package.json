@@ -1,0 +1,10 @@
+{
+  "name": "inkprez-api-docs-tools",
+  "private": true,
+  "description": "TypeDoc for the API reference. Kept apart from the app: TypeDoc needs the TypeScript compiler API, which TypeScript 7 (the app's) no longer has. Installed by scripts/build-api-docs.ps1 into the local build root.",
+  "devDependencies": {
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typescript": "6.0.3"
+  }
+}

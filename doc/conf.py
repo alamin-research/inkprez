@@ -17,8 +17,9 @@ myst_enable_extensions = ['colon_fence', 'deflist', 'attrs_inline', 'substitutio
 myst_heading_anchors = 3
 myst_substitutions = {'release': release}
 
-# _include: text included by several pages (the introduction).
-exclude_patterns = ['_build', '_include', 'Thumbs.db', '.DS_Store', 'README.md']
+# _include: text included by several pages (the introduction). api: the API reference, a
+# separate Sphinx project (api/conf.py, npm run docs:api).
+exclude_patterns = ['_build', '_include', 'api', 'Thumbs.db', '.DS_Store', 'README.md']
 templates_path = []
 
 html_theme = 'sphinx_rtd_theme'

@@ -2,11 +2,22 @@
 
 ## 1. Set the version
 
-The version number appears in three files; keep them equal:
+The version number is set in **one place**: `"version"` in `package.json`. Everything
+else reads it from there:
 
-- `package.json` - `"version"` (also shown in **Help → About** and in annotation files);
-- `src-tauri/tauri.conf.json` - `"version"` (installer and program metadata);
-- `src-tauri/Cargo.toml` - `version` of the `inkprez` package.
+- the app (**Help → About**, annotation files) imports `package.json`;
+- `src-tauri/tauri.conf.json` has `"version": "../package.json"`, so Tauri takes it for
+  the program's file properties and the installer (`inkPrez_<version>_x64-setup.exe`);
+- the manual and the API reference (`doc/conf.py`), and `npm run installer` for the file
+  names in `Installer/`, read `package.json`;
+- `src-tauri/Cargo.toml` has no version on purpose; nothing uses the Rust package's own.
+
+`package-lock.json` repeats the version; npm updates that copy at the next
+`npm run deps`. To change both at once:
+
+```powershell
+npm version 0.6.0 --no-git-tag-version
+```
 
 Add an entry to `doc/changelog.md`.
 
@@ -26,13 +37,15 @@ Then build and test the desktop app (see {doc}`testing`).
 npm run installer
 ```
 
-This builds the PDF manual (`npm run docs:pdf`) and then the release build, with the
-manual added as a resource, so that the installer puts it next to `inkPrez.exe` as
-`inkPrez Manual.pdf`. The script checks that the manual is in the installer. It then
-copies `inkPrez_<version>_x64-setup.exe` and the manual, as
-`inkPrez_<version>_Manual.pdf`, into the **`Installer`** folder at the top of the
+This builds the PDF manual (`npm run docs:pdf`), the PDF API reference
+(`npm run docs:api`, see {doc}`documentation`) and then the release build, with both PDFs
+added as resources, so that the installer puts them next to `inkPrez.exe` as
+`inkPrez Manual.pdf` and `inkPrez API Reference.pdf`. The script checks that both are in
+the installer. It then copies `inkPrez_<version>_x64-setup.exe`, the manual, as
+`inkPrez_<version>_Manual.pdf`, and the API reference, as
+`inkPrez_<version>_API-Reference.pdf`, into the **`Installer`** folder at the top of the
 project, and rewrites `Installer/SHA256SUMS.txt` with the SHA-256 hash of every
-installer and manual in the folder. Files of earlier versions stay in the folder; delete
+installer and PDF in the folder. Files of earlier versions stay in the folder; delete
 them by hand when they are no longer needed. Set `INKPREZ_SKIP_BUILD=1` to package the
 result of the last build without rebuilding:
 
@@ -48,10 +61,11 @@ checksum verification to the people who receive the installer.
 - NSIS installer, **per-user** (`installMode: currentUser`): no administrator rights,
   installs to `%LOCALAPPDATA%\inkPrez`, Start menu entry, optional desktop shortcut,
   uninstaller registered with Windows.
-- Installs the PDF manual as `inkPrez Manual.pdf` with a Start menu entry
-  *inkPrez Manual*. The entry comes from `src-tauri/windows/installer-hooks.nsh` (NSIS
-  hooks after installing and uninstalling). `npm run app:build` alone builds an
-  installer without the manual and without that entry.
+- Installs the PDF manual as `inkPrez Manual.pdf` and the PDF API reference as
+  `inkPrez API Reference.pdf`, with Start menu entries *inkPrez Manual* and *inkPrez API
+  Reference*. The entries come from `src-tauri/windows/installer-hooks.nsh` (NSIS hooks
+  after installing and uninstalling). `npm run app:build` alone builds an installer
+  without the PDFs and without those entries.
 - Downloads the WebView2 runtime if it is missing.
 - Uses the inkPrez icon and the wizard images from `src-tauri/icons/`.
 - **Not code-signed.** SmartScreen warns about unsigned installers until they have a

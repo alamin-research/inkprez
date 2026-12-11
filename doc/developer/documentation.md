@@ -17,6 +17,7 @@ doc/
   user-guide/           using inkPrez
   reference/            annotation file format, Beamer tips
   developer/            architecture, building, testing, releasing, this page
+  api/                  configuration and start page of the API reference (npm run docs:api)
   screenshots/          screenshots, generated from the app (npm run docs:screenshots)
   _static/custom.css    small style additions
 .readthedocs.yaml       Read the Docs build configuration (project root)
@@ -65,6 +66,37 @@ at `index.md`. When you add a page, add it to the toctrees of both files. `conf.
 `doc/conf.py` also works around a clash between Sphinx 9.2 and TeX Live 2025 (the
 `array` package release that Sphinx asks for), and gives the running head the height it
 needs.
+
+## The API reference
+
+The API reference describes the TypeScript source in `src/`, one chapter per module. It
+is generated from the code and its `/** ... */` comments, so it stays in step with the
+code: document exported classes, interfaces, functions and their members with such
+comments, and they appear in the reference.
+
+```powershell
+npm run docs:api                    # HTML site and PDF
+npm run docs:api -- -Format pdf     # PDF only (or html)
+```
+
+`scripts/build-api-docs.ps1` works in three steps, all in `%LOCALAPPDATA%\inkPrez-build`:
+
+1. [TypeDoc](https://typedoc.org) with
+   [typedoc-plugin-markdown](https://typedoc-plugin-markdown.org) writes one Markdown page
+   per module (`scripts/api-docs/typedoc.json`; private members are left out). TypeDoc
+   needs the TypeScript compiler API, which TypeScript 7 (the app's compiler) no longer
+   has, so TypeDoc and a TypeScript 6 are installed apart from the app, in `api-tools`,
+   from the pinned versions in `scripts/api-docs/package.json`. TypeDoc warnings, such as
+   a broken `{@link}`, fail the build.
+2. The pages are copied with `doc/api/` (Sphinx configuration, start page, overview) into
+   `api-src`.
+3. Sphinx builds the site (`api-html\index.html`) and, with XeLaTeX, the PDF
+   (`api-pdf\inkPrez-API.pdf`), with the same look and checks as the manual.
+   `doc/api/conf.py` takes its LaTeX settings from `doc/conf.py`; in the PDF each heading
+   of `doc/api/index.md` becomes a part and each module a chapter.
+
+`npm run installer` builds the PDF and ships it as `inkPrez API Reference.pdf`. The API
+reference is not part of the Read the Docs site: building it needs Node.js.
 
 ## Screenshots
 
