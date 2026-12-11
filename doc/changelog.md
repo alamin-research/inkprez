@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 - 2026-12-11
+## 0.5.1 - 2026-12-11
 
 - **New name:** the application, executable, installer, manual, settings namespace and
   annotation format now use **inkPrez**. Existing annotation sidecars are migrated to
