@@ -1,11 +1,14 @@
 import type { AudienceView, SyncMessage } from '../core/sync.ts';
 import type { Item, PointerState } from '../core/types.ts';
+import type { VideoState } from '../core/video.ts';
 import { drawItem } from '../ink/canvas-render.ts';
 import { drawPointer, newLaserTrail, trackPointer } from '../ink/pointer-fx.ts';
+import { MediaIndex, resolveVideoUrl } from '../pdf/media.ts';
 import { PdfDoc } from '../pdf/pdfdoc.ts';
 import type { Platform } from '../platform/platform.ts';
 import { h } from '../ui/dom.ts';
 import { SlideView } from '../ui/slide-view.ts';
+import { VideoLayer } from '../ui/video-layer.ts';
 
 /** Keys the audience window handles itself instead of forwarding to the presenter. */
 const LOCAL_KEYS = new Set(['F11', 'F12']);
@@ -18,11 +21,16 @@ const LOCAL_KEYS = new Set(['F11', 'F12']);
 export class AudienceApp {
   private readonly p: Platform;
   private readonly sv: SlideView;
+  private readonly videos: VideoLayer;
   private readonly cover: HTMLElement;
   private readonly waiting: HTMLElement;
   private readonly root: HTMLElement;
 
   private doc: PdfDoc | null = null;
+  private pdfPath: string | null = null;
+  private pdfBytes: Uint8Array | null = null;
+  private media: MediaIndex | null = null;
+  private videoStates: VideoState[] = [];
   private docVersion = -1;
   private wantedDoc = -1;
   private pending: AudienceView | null = null;
@@ -44,6 +52,12 @@ export class AudienceApp {
     this.sv.onBaseDrawn = () => {
       if (this.pointer && this.pointer.mode !== 'laser') this.schedule();
     };
+    this.videos = new VideoLayer(this.sv, {
+      controls: false,
+      resolve: (spec) => resolveVideoUrl(this.p, this.pdfPath, this.mediaIndex(), spec),
+      onError: (spec, f) => this.p.send({ t: 'videoEvent', id: spec.id, name: spec.name, kind: 'error', message: f.message }),
+      onBlocked: (spec) => this.p.send({ t: 'videoEvent', id: spec.id, name: spec.name, kind: 'blocked', message: '' }),
+    });
     this.cover = h('div', { class: 'audience-cover' });
     this.waiting = h(
       'div',
@@ -83,6 +97,10 @@ export class AudienceApp {
         trackPointer(this.trail, msg.state);
         this.schedule();
         break;
+      case 'video':
+        this.videoStates = msg.states;
+        this.videos.applyStates(msg.states);
+        break;
       case 'close':
         void this.p.requestClose();
         break;
@@ -102,6 +120,12 @@ export class AudienceApp {
       const old = this.doc;
       this.doc = doc;
       this.docVersion = version;
+      this.pdfPath = path;
+      this.pdfBytes = data;
+      this.videos.clear();
+      this.videoStates = [];
+      this.media?.destroy();
+      this.media = null;
       this.shown = null;
       this.sv.setDoc(doc);
       old?.destroy();
@@ -128,7 +152,16 @@ export class AudienceApp {
     }
     this.sv.setContent({ source: v.source, region: v.region, items: v.items });
     this.sv.prefetch(v.prefetch);
+    this.videos.setCovered(v.screen !== 'normal');
+    this.videos.setVideos(v.videos ?? []);
+    this.videos.applyStates(this.videoStates);
     this.schedule();
+  }
+
+  /** Read on demand: only videos embedded in the PDF need it. */
+  private mediaIndex(): MediaIndex | null {
+    if (!this.media && this.doc && this.pdfBytes) this.media = new MediaIndex(this.doc, this.pdfBytes);
+    return this.media;
   }
 
   private schedule(): void {
@@ -173,6 +206,24 @@ export class AudienceApp {
       { passive: false },
     );
     document.addEventListener('dblclick', () => void this.p.toggleFullscreen());
+    if ('mediaSession' in navigator) {
+      // The audience plays the sound, so media keys may arrive here: the presenter decides.
+      const forward = (key: string) => () => this.p.send({ t: 'key', key, code: '', shift: false, ctrl: false, alt: false, meta: false });
+      const actions: [MediaSessionAction, string][] = [
+        ['play', 'MediaPlayPause'],
+        ['pause', 'MediaPlayPause'],
+        ['stop', 'MediaStop'],
+        ['nexttrack', 'PageDown'],
+        ['previoustrack', 'PageUp'],
+      ];
+      for (const [action, key] of actions) {
+        try {
+          navigator.mediaSession.setActionHandler(action, forward(key));
+        } catch {
+          /* action not supported */
+        }
+      }
+    }
     const showCursor = () => {
       this.root.classList.remove('hide-cursor');
       clearTimeout(this.cursorTimer);

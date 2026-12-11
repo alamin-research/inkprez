@@ -9,7 +9,9 @@
 - **Visual Studio Build Tools** with the *Desktop development with C++* workload (the
   MSVC linker and Windows SDK).
 - **WebView2** (part of Windows 11).
-- For the documentation: **Python 3.13 or newer** (required by Sphinx 9).
+- For the documentation: **Python 3.13 or newer** (required by Sphinx 9), and for the
+  PDF manual, which `npm run installer` puts into the installer, a TeX distribution with
+  **XeLaTeX** and **latexmk** (TeX Live or MiKTeX).
 - For the end-to-end tests: **Microsoft Edge** (used through `playwright-core`).
 
 ## Commands
@@ -20,9 +22,10 @@ npm run dev          # web UI in a browser: http://localhost:1420/
 npm run app:dev      # the desktop app with hot reload
 npm run typecheck    # TypeScript type check
 npm run app:build    # release build: InkBeam.exe and the NSIS installer
-npm run installer    # build and copy the installer into Installer/ (see Releasing)
+npm run installer    # PDF manual + release build with the manual, into Installer/
 npm run icons        # regenerate icons and installer images from public/logo.svg
-npm run docs         # build this documentation (see Documentation)
+npm run docs         # build this documentation, website and PDF (see Documentation)
+npm run docs:html    # only the website; npm run docs:pdf only the PDF manual
 npm test             # unit tests
 ```
 

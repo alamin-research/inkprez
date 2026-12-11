@@ -25,13 +25,23 @@ function sameSource(a: SlideSource, b: SlideSource): boolean {
   return false;
 }
 
+/** A video frame on the slide (for the magnifier and blur pointers). */
+export interface MediaFrame {
+  el: HTMLVideoElement;
+  /** Where the video is shown, in page units. */
+  rect: Rect;
+  /** A pop-up player: the rest of the slide is dimmed. */
+  backdrop: boolean;
+}
+
 function sameRect(a: Rect, b: Rect): boolean {
   return a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
 }
 
 /**
- * Shows one slide fitted into its element: a base canvas (PDF bitmap + committed ink),
- * a live canvas on top (in-progress strokes, laser, selection) and a DOM overlay.
+ * Shows one slide fitted into its element. Layers, bottom to top: base canvas (PDF bitmap +
+ * committed ink), videos, ink again over the videos, live canvas (in-progress strokes,
+ * pointers, selection), video controls and a DOM overlay (text editor).
  */
 export class SlideView {
   /** Largest bitmap rendered for the magnifier (pixels; 16 MP = 64 MB). */
@@ -41,6 +51,14 @@ export class SlideView {
   readonly base: HTMLCanvasElement;
   readonly live: HTMLCanvasElement;
   readonly overlay: HTMLDivElement;
+  /** Video elements (VideoLayer). */
+  readonly media: HTMLDivElement;
+  /** Committed ink redrawn over the areas covered by videos. */
+  readonly mediaInk: HTMLCanvasElement;
+  /** Video control bars, above the drawing layer so they stay clickable. */
+  readonly mediaUi: HTMLDivElement;
+  /** Set by a VideoLayer: frames for the magnifier / blur pointers and whether any plays. */
+  mediaHooks: { frames(): MediaFrame[]; playing(): boolean } | null = null;
   onLayout: (() => void) | null = null;
   /** Called after the base layer (slide + committed ink) was redrawn. */
   onBaseDrawn: (() => void) | null = null;
@@ -66,6 +84,8 @@ export class SlideView {
   private hiresBitmap: HTMLCanvasElement | null = null;
   private hiresHandle: RenderHandle | null = null;
   private blurCache: { key: string; canvas: HTMLCanvasElement } | null = null;
+  private mediaRects: Rect[] = [];
+  private layoutListeners: (() => void)[] = [];
 
   constructor(opts: SlideViewOptions = {}) {
     this.padding = opts.padding ?? 0;
@@ -75,7 +95,10 @@ export class SlideView {
     this.base = h('canvas', { class: 'sv-base', width: 0, height: 0 });
     this.live = h('canvas', { class: 'sv-live', width: 0, height: 0 });
     this.overlay = h('div', { class: 'sv-overlay' });
-    this.el = h('div', { class: 'slide-view ' + (opts.className ?? '') }, this.base, this.live, this.overlay);
+    this.media = h('div', { class: 'sv-media' });
+    this.mediaInk = h('canvas', { class: 'sv-media-ink', width: 0, height: 0 });
+    this.mediaUi = h('div', { class: 'sv-media-ui' });
+    this.el = h('div', { class: 'slide-view ' + (opts.className ?? '') }, this.base, this.media, this.mediaInk, this.live, this.mediaUi, this.overlay);
     new ResizeObserver(() => this.layout()).observe(this.el);
   }
 
@@ -95,6 +118,11 @@ export class SlideView {
   /** CSS pixels per page unit. */
   get cssScale(): number {
     return this.content && this.box.width ? this.box.width / this.content.region.w : 1;
+  }
+
+  /** Called after every layout (size or slide change), in addition to onLayout. */
+  addLayoutListener(fn: () => void): void {
+    this.layoutListeners.push(fn);
   }
 
   setDoc(doc: PdfDoc | null): void {
@@ -168,7 +196,7 @@ export class SlideView {
     const top = Math.round(((this.el.clientHeight - cssH) / 2) * this.dpr) / this.dpr;
     const changed = size.width !== this.base.width || size.height !== this.base.height;
     this.box = { left, top, width: cssW, height: cssH };
-    for (const el of [this.base, this.live, this.overlay]) {
+    for (const el of [this.base, this.media, this.mediaInk, this.live, this.mediaUi, this.overlay]) {
       Object.assign(el.style, { left: `${left}px`, top: `${top}px`, width: `${cssW}px`, height: `${cssH}px` });
     }
     const firstSizing = this.base.width === 0;
@@ -186,6 +214,7 @@ export class SlideView {
       this.resizeTimer = window.setTimeout(() => this.refresh(), 120);
     }
     this.onLayout?.();
+    for (const fn of this.layoutListeners) fn();
   }
 
   private refresh(): void {
@@ -266,7 +295,49 @@ export class SlideView {
     if (c.source.kind === 'blank') drawPattern(ctx, c.source.pattern, c.source.width, c.source.height);
     drawItems(ctx, c.items);
     this.baseVersion++;
+    this.drawMediaInk();
     this.onBaseDrawn?.();
+  }
+
+  // ---- videos ---------------------------------------------------------------------------
+
+  /** Areas (page units) where videos cover the slide; the ink there is drawn above them. */
+  setMediaRects(rects: Rect[]): void {
+    if (!rects.length && !this.mediaRects.length) return;
+    this.mediaRects = rects;
+    this.drawMediaInk();
+  }
+
+  private drawMediaInk(): void {
+    const ink = this.mediaInk;
+    const c = this.content;
+    if (!this.mediaRects.length || !c || !this.base.width) {
+      if (ink.width) ink.width = ink.height = 0;
+      return;
+    }
+    if (ink.width !== this.base.width || ink.height !== this.base.height) {
+      ink.width = this.base.width;
+      ink.height = this.base.height;
+    }
+    const ctx = ink.getContext('2d')!;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, ink.width, ink.height);
+    if (!c.items.length) return;
+    const s = ink.width / c.region.w;
+    ctx.setTransform(s, 0, 0, s, -c.region.x * s, -c.region.y * s);
+    ctx.save();
+    ctx.beginPath();
+    for (const r of this.mediaRects) ctx.rect(r.x, r.y, r.w, r.h);
+    ctx.clip();
+    drawItems(ctx, c.items);
+    ctx.restore();
+  }
+
+  /** A page rectangle in CSS pixels, relative to the slide box. */
+  pageRectToCss(r: Rect): { left: number; top: number; width: number; height: number } {
+    const c = this.content;
+    const s = this.cssScale;
+    return { left: c ? (r.x - c.region.x) * s : 0, top: c ? (r.y - c.region.y) * s : 0, width: r.w * s, height: r.h * s };
   }
 
   // ---- magnifier & blur pointer -------------------------------------------------------

@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.3.0 - 2026-12-10
+
+### Videos
+
+- **Videos in the PDF play on the slide**, in the presenter window and, while presenting,
+  in step in the audience window, which plays the sound. Supported: Beamer's `\movie`
+  (package `multimedia`) with `autostart`, `loop`, `start`, `duration` and
+  `\hyperlinkmovie` buttons; `\includemedia` (package `media9`) with the video embedded
+  in the PDF; links to video files (`\href{run:clip.mp4?autostart&loop}{...}`, `file:`)
+  with the pdfpc options `autostart`, `loop`, `mute`, `start` and `stop`; and screen
+  annotations with renditions as written by LibreOffice Impress, embedded or linked.
+- Click the video to play or pause it. A control bar (presenter window only) has
+  play/pause, the time, a seek bar and stop. {kbd}`Alt+P` plays or pauses,
+  {kbd}`Alt+Q` stops, and so do the media keys and **View → Play Video / Stop Video**.
+- A video started from a small text link plays in a large pop-up player.
+- Autostart videos start when their slide is shown during a presentation. A video that
+  stays in place over the overlays of a frame keeps playing.
+- Black and white screens pause the videos; freezing stops the audience's video at the
+  current picture.
+- Annotations stay on top of playing videos on both screens; the laser pointer,
+  magnifier and blur pointer work over videos.
+- Clear messages for missing video files and unsupported formats, with **Open in video
+  player** in the desktop app.
+- **Save PDF with Annotations** keeps the videos of the original PDF.
+
+### Fixes
+
+- **Timer:** stopping the presentation ({kbd}`F5`, **Stop**, or closing the audience
+  window) now stops the timer and sets it back to zero, and a message shows how long the
+  talk took. Each presentation is timed from zero, also after a rehearsal with
+  {kbd}`F9`.
+
+### Documentation
+
+- **PDF manual**, built with LaTeX (XeLaTeX): `npm run docs:pdf`. Read the Docs offers it
+  as a download.
+- The installer installs the manual next to the program: **Help → InkBeam Manual (PDF)**
+  and a Start menu entry open it. `npm run installer` also places it in the `Installer`
+  folder as `InkBeam_<version>_Manual.pdf`.
+- New page {doc}`user-guide/videos`.
+
+### Development
+
+- New tests: `video.test.ts` (media parser, link options, export), `video-e2e.mjs`
+  (videos and the timer in the browser) and a video step in the desktop app test.
+- New demo deck `tests/decks/demo-video.pdf` with one page per way of putting a video
+  into a PDF.
+- The desktop app plays linked video files through Tauri's asset protocol. Files are
+  added to its scope one at a time (Rust command `allow_media`).
+
 ## 0.2.0 - 2026-12-10
 
 ### Presentation pointers

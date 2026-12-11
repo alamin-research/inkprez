@@ -8,9 +8,10 @@ next to the PDF. **File → Save PDF with Annotations…** writes them into a ne
 Built with Tauri 2 (Rust), TypeScript, pdf.js (rendering) and pdf-lib (export).
 
 - **Installer:** `Installer/InkBeam_<version>_x64-setup.exe` (per-user, no administrator
-  rights). See `Installer/README.txt`.
+  rights), with the PDF manual inside and next to it (`InkBeam_<version>_Manual.pdf`).
+  See `Installer/README.txt`.
 - **Documentation:** the user and developer guide is in `doc/` (Sphinx/MyST for Read the
-  Docs). Build it locally with `npm run docs`.
+  Docs, and a PDF manual made with LaTeX). Build it locally with `npm run docs`.
 
 ## Using it
 
@@ -43,6 +44,11 @@ Built with Tauri 2 (Rust), TypeScript, pdf.js (rendering) and pdf-lib (export).
   the current slide.
 - **Links:** with the pointer tool (Esc), clicking `\hyperlink`/`\href` links follows them.
   View → Back returns to where you were.
+- **Videos:** videos in the PDF play on the slide, in step on both screens, with the sound
+  from the audience window: `\movie` (multimedia), `\includemedia` (media9, embedded),
+  `\href{run:clip.mp4?autostart&loop}{…}` links with pdfpc options, and LibreOffice
+  exports. Click the video, use its control bar, or Alt+P / Alt+Q. MP4 (H.264) and WebM
+  play.
 - **Auto-reload:** when LaTeX recompiles the PDF, InkBeam reloads it and keeps the
   annotations by page number.
 - **Pointers:** a laser pointer (colour and size), a magnifier (zoom and lens size) and a
@@ -64,7 +70,8 @@ Built with Tauri 2 (Rust), TypeScript, pdf.js (rendering) and pdf-lib (export).
 | G | Slide overview |
 | B or `.`, W or `,` | Black / white audience screen |
 | F | Freeze the audience screen (draw privately, unfreeze to reveal) |
-| F9, Shift+F9 | Start/pause, reset timer |
+| F9, Shift+F9 | Start/pause, reset timer (stopping the presentation also resets it) |
+| Alt+P, Alt+Q | Play/pause, stop the video on the slide (media keys work too) |
 | Esc | Pointer tool (follow links) |
 | P H E T | Pen, highlighter, eraser, text |
 | L A R O | Line, arrow, rectangle, ellipse (Shift: snap / square) |
@@ -110,12 +117,15 @@ npm run deps        # install npm packages (Box-safe, see below)
 npm run icons       # regenerate icons and installer images from public/logo.svg
 npm run app:build   # -> src-tauri/target/release/InkBeam.exe and an NSIS installer
                     #    in src-tauri/target/release/bundle/nsis/
-npm run installer   # app:build, then copy the installer and SHA256SUMS.txt into Installer/
+npm run installer   # PDF manual, then app:build with the manual inside; copies the installer,
+                    #    the manual and SHA256SUMS.txt into Installer/ (needs XeLaTeX)
                     #    ($env:INKBEAM_SKIP_BUILD='1' packages the last build)
 npm run app:dev     # run the desktop app with hot reload
 npm run dev         # run in a browser at http://localhost:1420/?open=/tests/decks/demo-overlays.pdf
                     #    (add &frame=1 for the app's own title bar)
-npm run docs        # build doc/ with Sphinx (Python 3.13+) into %LOCALAPPDATA%\InkBeam-build\docs-html
+npm run docs        # build doc/ with Sphinx (Python 3.13+): website and PDF manual (XeLaTeX)
+                    #    into %LOCALAPPDATA%\InkBeam-build\docs-html and \docs-pdf
+npm run docs:html   # only the website (docs:pdf: only the PDF manual)
 npm run docs:screenshots   # retake the documentation screenshots (needs npm run dev)
 ```
 
@@ -135,27 +145,29 @@ Plain `npm install` replaces the `node_modules` junction with a real folder. Use
 ## Tests
 
 ```powershell
-npm test                                    # export / annotation-file unit tests (Node)
+npm test                                    # unit tests: export, annotation file, settings, videos
 npm run dev                                 # then, in a second terminal:
 node tests/e2e/browser-e2e.mjs <outDir>     # UI test in Microsoft Edge (playwright-core)
 node tests/e2e/pointers-e2e.mjs <outDir>    # pointers, theme and title bar in Edge
+node tests/e2e/video-e2e.mjs <outDir>       # videos and the presentation timer in Edge
 node tests/e2e/app-e2e.mjs                  # tests the built InkBeam.exe via WebView2 DevTools
 ```
 
-`tests/decks/` contains two small Beamer decks (overlays, TikZ and links; notes on a
-second screen) with their LaTeX sources.
+`tests/decks/` contains small Beamer decks (overlays, TikZ and links; notes on a second
+screen; one page per way of embedding a video) with their LaTeX sources.
 
 ## Project layout
 
 ```text
 src/core/       deck model, undo, frames/overlays, annotation file, geometry, freehand paths
-src/pdf/        pdf.js wrapper: render scheduler and cache, links, text
+src/pdf/        pdf.js wrapper: render scheduler and cache, links, text; videos in the PDF
 src/ink/        canvas drawing, the annotation tools, pointers (laser, magnifier, blur)
 src/export/     pdf-lib export (vector ink, text, comments, page labels)
 src/ui/         slide view, toolbar, title bar/menus, dialogs, overview, theme
 src/app/        presenter and audience window controllers
 src/platform/   Tauri and browser back-ends (files, windows, displays, messaging)
-src-tauri/      Rust shell: file commands, PDF hand-off to the audience window, bundling
+src-tauri/      Rust shell: file commands, PDF hand-off to the audience window, video files,
+                bundling (windows/installer-hooks.nsh: Start menu entry for the manual)
 scripts/        icons, installer packaging, docs build and screenshots, Box junctions
 doc/            documentation (Read the Docs: .readthedocs.yaml)
 Installer/      the Windows installer for distribution, with checksums

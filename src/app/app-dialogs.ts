@@ -218,6 +218,14 @@ const SHORTCUTS: [string, [string, string][]][] = [
     ],
   ],
   [
+    'Videos',
+    [
+      ['Click the video', 'Play / pause (pointer tool, or the bar under the video)'],
+      ['Alt+P', 'Play / pause the video on the slide'],
+      ['Alt+Q', 'Stop the video (back to the picture in the PDF)'],
+    ],
+  ],
+  [
     'Files',
     [
       ['Ctrl+O', 'Open PDF'],

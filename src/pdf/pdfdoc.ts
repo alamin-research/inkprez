@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { pointInRect } from '../core/geometry.ts';
 import type { Rect } from '../core/types.ts';
+import type { VideoOp } from '../core/video.ts';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -20,6 +21,7 @@ export interface PdfLink {
   page?: number; // internal destination (0-based)
   url?: string; // external link
   action?: string; // named action: NextPage, PrevPage, FirstPage, LastPage, ...
+  video?: { id: string; op: VideoOp }; // a video on the slide, or a button that controls one
 }
 
 export interface RenderRequest {
@@ -71,6 +73,7 @@ export class PdfDoc {
   private active = 0;
   private seq = 0;
   private links = new Map<number, Promise<PdfLink[]>>();
+  private annots = new Map<number, Promise<Record<string, unknown>[]>>();
   private destroyed = false;
 
   private constructor(proxy: PDFDocumentProxy, pages: PageInfo[], labels: (string | null)[] | null, fingerprint: string | null) {
@@ -89,6 +92,8 @@ export class PdfDoc {
       wasmUrl: assetUrl('pdfjs/wasm/'),
       iccUrl: assetUrl('pdfjs/iccs/'),
       enableXfa: false,
+      // Warnings such as "Unimplemented annotation type Movie" are of no use to presenters.
+      verbosity: pdfjs.VerbosityLevel.ERRORS,
     });
     const proxy = await task.promise;
     const rawLabels = await proxy.getPageLabels().catch(() => null);
@@ -206,17 +211,35 @@ export class PdfDoc {
     return p;
   }
 
+  /** pdf.js data of a page's annotations (cached). */
+  annotations(pageIndex: number): Promise<Record<string, unknown>[]> {
+    let p = this.annots.get(pageIndex);
+    if (!p) {
+      p = this.proxy
+        .getPage(pageIndex + 1)
+        .then((page) => page.getAnnotations({ intent: 'display' }) as Promise<Record<string, unknown>[]>)
+        .catch(() => []);
+      this.annots.set(pageIndex, p);
+    }
+    return p;
+  }
+
+  /** A rectangle [x1 y1 x2 y2] in PDF user space, in page units. */
+  pageRect(pageIndex: number, r: number[]): Rect {
+    const [a, b, c, d, e, f] = this.pages[pageIndex].transform;
+    const x1 = a * r[0] + c * r[1] + e;
+    const y1 = b * r[0] + d * r[1] + f;
+    const x2 = a * r[2] + c * r[3] + e;
+    const y2 = b * r[2] + d * r[3] + f;
+    return { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+  }
+
   private async loadLinks(pageIndex: number): Promise<PdfLink[]> {
-    const page = await this.proxy.getPage(pageIndex + 1);
-    const vp = page.getViewport({ scale: 1 });
-    const annots = await page.getAnnotations({ intent: 'display' });
+    const annots = await this.annotations(pageIndex);
     const out: PdfLink[] = [];
-    for (const a of annots as Record<string, unknown>[]) {
+    for (const a of annots) {
       if (a.subtype !== 'Link' || !Array.isArray(a.rect)) continue;
-      const r = a.rect as number[];
-      const [x1, y1] = vp.convertToViewportPoint(r[0], r[1]) as number[];
-      const [x2, y2] = vp.convertToViewportPoint(r[2], r[3]) as number[];
-      const rect = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.abs(x2 - x1), h: Math.abs(y2 - y1) };
+      const rect = this.pageRect(pageIndex, a.rect as number[]);
       if (a.dest) {
         const page = await this.resolveDest(a.dest);
         if (page !== null) out.push({ rect, page });

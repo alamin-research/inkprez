@@ -5,7 +5,8 @@
 Press {kbd}`F5`, click **Present** in the toolbar, or choose **View → Start
 Presentation**. InkBeam opens the **audience window** and starts the timer. Press
 {kbd}`F5` again (or **Stop**) to close it. Closing the audience window directly also ends
-the presentation.
+the presentation. When the presentation ends, the timer stops and goes back to zero, and
+a message tells you how long the talk took.
 
 ```{figure} ../screenshots/audience.png
 :alt: The audience window shows only the slide with its annotations
@@ -93,13 +94,14 @@ black, white or frozen. {kbd}`Esc` also leaves these modes (after switching to t
 pointer tool).
 
 Everything else is mirrored exactly: the slide, the annotations (including strokes while
-they are being drawn) and the presentation pointers. Tool cursors, the eraser circle and
+they are being drawn), the presentation pointers and the videos (see {doc}`videos`). Tool cursors, the eraser circle and
 selection frames are only shown to you.
 
 ## Timer and clock
 
-The timer starts when the presentation starts. {kbd}`F9` pauses and resumes it,
-{kbd}`Shift+F9` resets it, and so do the buttons next to it. **Tools → Set Talk
+The timer starts when the presentation starts and stops, back at zero, when it ends.
+{kbd}`F9` pauses and resumes it, {kbd}`Shift+F9` resets it, and so do the buttons next
+to it. Outside a presentation, {kbd}`F9` runs the timer for a rehearsal. **Tools → Set Talk
 Duration…** sets the length of your talk in minutes: the timer then shows the target,
 turns orange when 85 % of the time is used and red when the time is up.
 

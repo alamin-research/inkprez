@@ -57,7 +57,16 @@ export interface Platform {
   stat(path: string): Promise<FileStat | null>;
   startupFile(): Promise<string | null>;
   revealInFolder(path: string): Promise<void>;
+  /** Web links, PDFs the app wrote and video files (default program). */
   openExternal(target: string): Promise<void>;
+  /**
+   * A video or sound file named in the PDF at `pdfPath` (`target` relative to the PDF's folder,
+   * or absolute): the URL a video element can play and the file's full path. Rejects with a
+   * VideoLoadError('missing') when the file does not exist.
+   */
+  mediaFile(pdfPath: string, target: string): Promise<{ url: string; path: string }>;
+  /** Path of the PDF manual installed with the app, or null (browser, development builds). */
+  manualPath(): Promise<string | null>;
 
   setTitle(title: string): void;
   /** Colour shown behind the page while it loads or resizes (follows the theme). */

@@ -41,6 +41,12 @@ then groups pages whose notes text is the same, so give frames with overlays a `
 - `\href{https://...}{text}` and `\url` open in the web browser.
 - Beamer's navigation symbols work too. **View → Back** returns to where you came from.
 
+## Videos
+
+`\movie` (package `multimedia`), `\includemedia` (package `media9`) and links such as
+`\href{run:clip.mp4?autostart}{...}` all play in InkBeam. Use MP4 (H.264) videos and keep
+linked files next to the PDF. {doc}`../user-guide/videos` has examples and all options.
+
 ## Aspect ratio and fonts
 
 Any page size works (4:3, 16:9 with `\documentclass[aspectratio=169]{beamer}`, ...).

@@ -8,6 +8,7 @@ import type { BlankPattern, NotesMode, NotesSetting, OwnedItem, PointerMode, Poi
 import { basename, clamp, dirname, formatDuration, stripExtension } from '../core/util.ts';
 import { exportAnnotatedPdf } from '../export/pdf-export.ts';
 import { ToolController, isPointerTool, type ToolHost } from '../ink/tools.ts';
+import { MediaIndex } from '../pdf/media.ts';
 import { PdfDoc, type PdfLink } from '../pdf/pdfdoc.ts';
 import type { DisplayInfo, FileStat, Platform } from '../platform/platform.ts';
 import { alertDialog, confirmDialog, modalOpen, promptNumber, toast } from '../ui/dialogs.ts';
@@ -34,6 +35,7 @@ import { Timer } from '../ui/timer.ts';
 import { Toolbar, type ToolbarState } from '../ui/toolbar.ts';
 import { titlebarButton, windowControls } from '../ui/window-controls.ts';
 import { exportOptionsDialog, pointerSettingsDialog, showAbout, showShortcuts } from './app-dialogs.ts';
+import { PresenterVideos } from './presenter-video.ts';
 
 export const APP_VERSION: string = pkg.version;
 
@@ -101,6 +103,8 @@ export class PresenterApp {
   private links: PdfLink[] = [];
   private backStack: number[] = [];
   private fontBytes: Uint8Array | null = null;
+  /** Videos in the PDF, read page by page. */
+  private media: MediaIndex | null = null;
 
   // presentation
   private presenting = false;
@@ -109,6 +113,8 @@ export class PresenterApp {
   private frozen = false;
   private readonly timer = new Timer();
   private displays: DisplayInfo[] = [];
+  /** The PDF manual installed with the app (Help menu). */
+  private manualFile: string | null = null;
 
   // saving
   private sidecarPath: string | null = null;
@@ -134,6 +140,7 @@ export class PresenterApp {
   private readonly notesView: SlideView;
   private readonly notesText: HTMLTextAreaElement;
   private readonly tools: ToolController;
+  private readonly videos: PresenterVideos;
   private readonly toolbar: Toolbar;
   private readonly menubar: Menubar;
   private readonly overview: Overview;
@@ -159,6 +166,21 @@ export class PresenterApp {
     this.nextView = new SlideView({ className: 'next', padding: 6, priority: 6 });
     this.notesView = new SlideView({ className: 'notes-pdf', padding: 4, priority: 7 });
     this.tools = new ToolController(this.makeToolHost());
+    this.videos = new PresenterVideos({
+      platform: this.p,
+      view: this.current,
+      pdfPath: () => this.pdfPath,
+      media: () => this.media,
+      currentPage: () => {
+        const slide = this.currentSlide();
+        return this.doc && slide?.source.kind === 'pdf' ? slide.source.page : null;
+      },
+      presenting: () => this.presenting,
+      audienceLive: () => this.presenting && !this.frozen && this.screen === 'normal',
+      sendAudience: (msg) => this.sendAudience(msg),
+      syncAudience: () => this.syncAudience(),
+      changed: () => {},
+    });
     this.overview = new Overview({
       doc: () => this.doc,
       count: () => this.deck?.length ?? 0,
@@ -297,14 +319,12 @@ export class PresenterApp {
 
   async init(): Promise<void> {
     this.p.onMessage((m) => this.onMessage(m));
-    this.p.onAudienceClosed(() => {
-      this.presenting = false;
-      this.frozen = false;
-      this.audienceSlidePx = null;
-      this.tools.pointerStyleChanged();
-      this.updateStatus();
-      this.toolbar.sync();
-    });
+    // Closing the audience window by any means (F5, menu, its own close button) ends the talk.
+    this.p.onAudienceClosed(() => this.endPresentation());
+    void this.p.manualPath().then(
+      (m) => (this.manualFile = m),
+      () => {},
+    );
     this.p.onFileDrop((paths) => void this.onDrop(paths));
     this.p.onCloseRequested(() => this.beforeClose());
     void this.refreshDisplays();
@@ -337,6 +357,7 @@ export class PresenterApp {
         this.presenting = true;
         this.sendDoc();
         this.syncAudience(true);
+        this.videos.resync();
         this.updateStatus();
         this.toolbar.sync();
         break;
@@ -351,6 +372,9 @@ export class PresenterApp {
           this.audienceSlidePx = msg.slideWidthPx;
           this.tools.pointerStyleChanged();
         }
+        break;
+      case 'videoEvent':
+        this.videos.audienceEvent(msg);
         break;
     }
   }
@@ -419,6 +443,7 @@ export class PresenterApp {
     this.docVersion++;
     this.pdfPath = path;
     this.pdfBytes = bytes;
+    this.media = new MediaIndex(doc, bytes);
     this.pdfStat = stat;
     this.pendingStat = null;
     this.attachDeck(slides ? new Deck(slides) : Deck.forPdf(doc.numPages));
@@ -454,6 +479,9 @@ export class PresenterApp {
     this.deck = null;
     for (const v of [this.current, this.nextView, this.notesView]) v.setDoc(null);
     old?.destroy();
+    this.media?.destroy();
+    this.media = null;
+    this.videos.update();
     this.links = [];
     this.backStack = [];
     this.notesKeys = null;
@@ -492,15 +520,19 @@ export class PresenterApp {
       }
       const keep = this.index;
       const old = this.doc;
+      const oldMedia = this.media;
       this.doc = doc;
       this.docVersion++;
       this.pdfBytes = bytes;
+      this.media = new MediaIndex(doc, bytes);
       this.pdfStat = stat;
       this.pendingStat = null;
       this.attachDeck(new Deck(r.slides));
       this.savedRevision = -1;
       for (const v of [this.current, this.nextView, this.notesView]) v.setDoc(doc);
       old.destroy();
+      this.videos.update();
+      oldMedia?.destroy();
       this.links = [];
       this.applyNotesMode();
       this.index = clamp(keep, 0, this.deck!.length - 1);
@@ -854,6 +886,7 @@ export class PresenterApp {
     this.root.classList.toggle('no-doc', !hasDoc);
     if (!deck || !this.doc) {
       for (const v of [this.current, this.nextView, this.notesView]) v.setContent(null);
+      this.videos.update();
       this.renderRecent();
       this.updateStatus();
       this.updateTitle();
@@ -862,6 +895,7 @@ export class PresenterApp {
     }
     const i = this.index;
     this.current.setContent(this.contentFor(i));
+    this.videos.update();
     const hasNext = i + 1 < deck.length;
     this.nextView.setContent(hasNext ? this.contentFor(i + 1) : null);
     this.nextEnd.hidden = hasNext;
@@ -874,6 +908,7 @@ export class PresenterApp {
 
     const near = [i + 1, i + 2, i - 1].filter((j) => j >= 0 && j < deck.length);
     this.current.prefetch(near.map((j) => this.contentFor(j)));
+    this.videos.prefetch(near.flatMap((j) => (deck.slides[j].source.kind === 'pdf' ? [(deck.slides[j].source as { page: number }).page] : [])));
     if (i + 2 < deck.length) this.nextView.prefetch([this.contentFor(i + 2)]);
     const nextNotes = this.notesContentFor(i + 1);
     if (nextNotes) this.notesView.prefetch([nextNotes]);
@@ -913,13 +948,17 @@ export class PresenterApp {
   }
 
   private linkAt(x: number, y: number): PdfLink | null {
+    const video = this.videos.hit(x, y);
+    if (video) return { rect: video.rect, video: { id: video.id, op: video.op } };
     return this.links.find((l) => x >= l.rect.x && x <= l.rect.x + l.rect.w && y >= l.rect.y && y <= l.rect.y + l.rect.h) ?? null;
   }
 
   private followLink(link: PdfLink): void {
     const deck = this.deck;
     if (!deck) return;
-    if (link.page !== undefined) {
+    if (link.video) {
+      this.videos.command(link.video.id, link.video.op);
+    } else if (link.page !== undefined) {
       const i = deck.slides.findIndex((s) => s.source.kind === 'pdf' && s.source.page === link.page);
       if (i >= 0) this.goto(i, true);
     } else if (link.url) {
@@ -1093,9 +1132,12 @@ export class PresenterApp {
     }
     this.presenting = true;
     this.audienceLabel = target ? target.label : 'window';
+    // The talk is timed from zero, even after a rehearsal with F9.
+    this.timer.reset();
     this.timer.start();
     this.sendDoc();
     this.syncAudience(true);
+    this.videos.presentationStarted();
     if (!target) {
       toast(
         this.displays.length > 1
@@ -1115,8 +1157,26 @@ export class PresenterApp {
 
   private async stopPresentation(): Promise<void> {
     await this.p.closeAudience().catch(() => {});
+    this.endPresentation();
+  }
+
+  /**
+   * The audience window is gone: the presentation is over. The timer stops and goes back to
+   * zero for the next talk (the time is shown once more in a message), videos stop.
+   */
+  private endPresentation(): void {
+    const was = this.presenting;
     this.presenting = false;
     this.frozen = false;
+    this.audienceSlidePx = null;
+    this.tools.pointerStyleChanged();
+    this.videos.presentationEnded();
+    if (was) {
+      const ms = this.timer.elapsed();
+      this.timer.pause();
+      this.timer.reset();
+      if (ms >= 1000) toast(`Presentation ended after ${formatDuration(ms)}.`, { timeout: 6000 });
+    }
     this.updateStatus();
     this.toolbar.sync();
   }
@@ -1156,6 +1216,7 @@ export class PresenterApp {
       items: itemsOf(this.visibleOwned(i)),
       screen: this.screen,
       prefetch,
+      videos: this.videos.audienceSpecs(),
     };
   }
 
@@ -1167,16 +1228,23 @@ export class PresenterApp {
 
   private setScreen(mode: ScreenMode): void {
     this.screen = mode;
+    if (mode !== 'normal') this.videos.pauseAll(); // a blank screen should not keep playing sound
     this.syncAudience(true);
     this.updateStatus();
     this.toolbar.sync();
   }
 
   private toggleFreeze(): void {
-    // The frozen picture should not keep a pointer that no longer follows the mouse.
-    if (!this.frozen) this.send({ t: 'pointer', state: null });
+    // The frozen picture should not keep a pointer that no longer follows the mouse, or play on.
+    if (!this.frozen) {
+      this.send({ t: 'pointer', state: null });
+      this.videos.freezeAudience();
+    }
     this.frozen = !this.frozen;
-    if (!this.frozen) this.syncAudience();
+    if (!this.frozen) {
+      this.syncAudience();
+      this.videos.resync();
+    }
     this.updateStatus();
     this.toolbar.sync();
   }
@@ -1443,6 +1511,11 @@ export class PresenterApp {
     saveSettings(this.s);
   }
 
+  private async openManual(): Promise<void> {
+    if (!this.manualFile) return;
+    await this.p.openExternal(this.manualFile).catch((e: unknown) => toast(`Could not open the manual: ${errorText(e)}`, { kind: 'error' }));
+  }
+
   // =====================================================================================
   // menus
   // =====================================================================================
@@ -1538,6 +1611,9 @@ export class PresenterApp {
             { label: 'White Screen', shortcut: 'W', checked: this.screen === 'white', enabled: hasDoc(), action: () => this.setScreen(this.screen === 'white' ? 'normal' : 'white') },
             { label: 'Freeze Audience Screen', shortcut: 'F', checked: this.frozen, enabled: hasDoc(), action: () => this.toggleFreeze() },
             '-',
+            { label: this.videos.anyPlaying ? 'Pause Video' : 'Play Video', shortcut: 'Alt+P', enabled: this.videos.hasVideos, action: () => void this.videos.togglePlayback() },
+            { label: 'Stop Video', shortcut: 'Alt+Q', enabled: this.videos.hasVideos, action: () => void this.videos.stopAll() },
+            '-',
             { label: 'Slide Overview', shortcut: 'G', enabled: hasDoc(), action: () => this.overview.open() },
             { label: 'Next Frame', shortcut: '↓', enabled: hasDoc(), action: () => this.nextFrame() },
             { label: 'Previous Frame', shortcut: '↑', enabled: hasDoc(), action: () => this.prevFrame() },
@@ -1606,6 +1682,8 @@ export class PresenterApp {
         label: 'Help',
         items: () => [
           { label: 'Keyboard Shortcuts', shortcut: 'F1', action: () => void showShortcuts() },
+          { label: 'InkBeam Manual (PDF)', enabled: !!this.manualFile, action: () => void this.openManual() },
+          '-',
           { label: 'About InkBeam', action: () => void showAbout(APP_VERSION) },
         ],
       },
@@ -1714,9 +1792,20 @@ export class PresenterApp {
       }
       return false;
     }
-    if (k.alt) return false;
+    if (k.alt) {
+      // PowerPoint's video keys.
+      if (!k.shift && (k.code === 'KeyP' || lower === 'p')) return this.videos.togglePlayback();
+      if (!k.shift && (k.code === 'KeyQ' || lower === 'q')) return this.videos.stopAll();
+      return false;
+    }
 
     switch (key) {
+      case 'MediaPlayPause':
+      case 'MediaPlay':
+      case 'MediaPause':
+        return this.videos.togglePlayback();
+      case 'MediaStop':
+        return this.videos.stopAll();
       case 'F1':
         void showShortcuts();
         return true;

@@ -60,6 +60,17 @@ presenter window.
 | {kbd}`Ctrl` + wheel, {kbd}`[` / {kbd}`]` | Laser dot size, lens size, sharp area size |
 | {kbd}`Shift` + wheel | Magnifier zoom, blur strength |
 
+## Videos
+
+| Keys | Action |
+| --- | --- |
+| click on the video | Play / pause (pointer tool) |
+| {kbd}`Alt+P` | Play / pause the video used last (otherwise the first one on the slide) |
+| {kbd}`Alt+Q` | Stop all videos of the slide (back to the picture in the PDF) |
+| media keys | Play/Pause and Stop keys of keyboards and remotes |
+
+See {doc}`videos`.
+
 ## Editing
 
 | Keys | Action |

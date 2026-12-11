@@ -1,0 +1,110 @@
+% Demo / test deck for video playback. Every common way of putting a video into a Beamer
+% PDF, plus the error cases. Compile here (clip.mp4, clip.avi and clip-poster.png must be in
+% this folder):   pdflatex demo-video.tex
+\documentclass[aspectratio=169]{beamer}
+\usetheme{Madrid}
+\usepackage{multimedia} % \movie, \hyperlinkmovie
+\usepackage{media9}     % \includemedia (RichMedia annotation, video embedded in the PDF)
+\title{InkBeam Video Demo}
+\subtitle{Movies, media9, links and embedded clips}
+\author{Test Author}
+\date{\today}
+
+% A video embedded in the PDF and played by a Screen annotation with a rendition action,
+% the way LibreOffice Impress exports videos. Objects are written once, in the preamble.
+\immediate\pdfobj stream attr {/Type /EmbeddedFile} file {clip.mp4}
+\xdef\clipstream{\the\pdflastobj\space 0 R}
+\immediate\pdfobj {<< /Type /Filespec /F (clip.mp4) /UF (clip.mp4) /EF << /F \clipstream\space >> >>}
+\xdef\clipspec{\the\pdflastobj\space 0 R}
+\immediate\pdfobj {<< /Type /Rendition /S /MR /N (clip.mp4)
+  /C << /Type /MediaClip /S /MCD /CT (video/mp4) /D \clipspec\space /P << /TF (TEMPACCESS) >> >>
+  /P << /Type /MediaPlayParams /BE << /C true >> >> >>}
+\xdef\cliprendition{\the\pdflastobj\space 0 R}
+
+\newcommand\poster{\includegraphics[width=6.4cm,height=3.6cm]{clip-poster.png}}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% page 2
+\begin{frame}{Movie: click to play}
+  \centering
+  \movie[width=6.4cm,height=3.6cm,showcontrols]{\poster}{clip.mp4}
+
+  \small multimedia \texttt{\textbackslash movie}, external file next to the PDF
+\end{frame}
+
+% page 3
+\begin{frame}{Movie: autostart and loop}
+  \centering
+  \movie[width=6.4cm,height=3.6cm,autostart,loop,label=loopclip]{\poster}{clip.mp4}
+
+  \hyperlinkmovie[pause]{loopclip}{\beamerbutton{Pause}}
+  \hyperlinkmovie[resume]{loopclip}{\beamerbutton{Resume}}
+  \hyperlinkmovie[stop]{loopclip}{\beamerbutton{Stop}}
+\end{frame}
+
+% pages 4-5
+\begin{frame}{Movie across overlays}
+  \centering
+  \movie[width=6.4cm,height=3.6cm,autostart]{\poster}{clip.mp4}
+
+  \pause
+  The video keeps playing on the second overlay.
+\end{frame}
+
+% page 6
+\begin{frame}[fragile]{media9: embedded video}
+  \centering
+  \includemedia[
+    width=6.4cm,height=3.6cm,
+    activate=onclick,
+    addresource=clip.mp4,
+    flashvars={source=clip.mp4&loop=true&scaleMode=letterbox}
+  ]{\poster}{VPlayer.swf}
+
+  \small media9 \texttt{\textbackslash includemedia}, clip embedded in the PDF
+\end{frame}
+
+% page 7
+\begin{frame}[fragile]{Link to a video (pdfpc options)}
+  \centering
+  \href{run:clip.mp4?autostart&loop}{\poster}
+
+  \small \texttt{\textbackslash href\{run:clip.mp4?autostart\&loop\}\{poster\}}
+\end{frame}
+
+% page 8
+\begin{frame}[fragile]{Text link to a video}
+  Some text, then \href{run:clip.mp4?start=1&stop=3}{a small text link} that plays
+  seconds 1 to 3 of the clip in a large player.
+\end{frame}
+
+% page 9
+\begin{frame}{Embedded video (Screen annotation)}
+  \centering
+  \pdfannot reserveobjnum
+  \xdef\screenref{\the\pdflastannot}%
+  \leavevmode\pdfannot useobjnum \screenref\space width 6.4cm height 3.6cm depth 0pt
+    {/Subtype /Screen /T (Embedded clip) /A << /S /Rendition /OP 0 /AN \screenref\space 0 R /R \cliprendition\space >>}%
+  \poster
+
+  \small Screen annotation with a rendition action (LibreOffice style)
+\end{frame}
+
+% page 10
+\begin{frame}{Unsupported format}
+  \centering
+  \movie[width=6.4cm,height=3.6cm]{\poster}{clip.avi}
+\end{frame}
+
+% page 11
+\begin{frame}{Missing video file}
+  \centering
+  \movie[width=6.4cm,height=3.6cm]{\poster}{missing.mp4}
+\end{frame}
+
+\end{document}

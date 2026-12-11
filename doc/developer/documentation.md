@@ -2,13 +2,17 @@
 
 This documentation lives in the `doc/` folder. It is written in Markdown
 ([MyST](https://myst-parser.readthedocs.io)) and built with
-[Sphinx](https://www.sphinx-doc.org) and the Read the Docs theme.
+[Sphinx](https://www.sphinx-doc.org): as a website with the Read the Docs theme, and as a
+PDF manual with LaTeX. The installer includes the PDF manual.
 
 ```text
 doc/
   conf.py               Sphinx configuration (version read from package.json)
   requirements.txt      pinned Sphinx, MyST and theme versions
-  index.md              start page and table of contents
+  index.md              start page and table of contents of the website
+  manual.md             table of contents of the PDF manual (one part per heading)
+  introduction.md       first chapter of the PDF manual
+  _include/intro.md     the introduction, shared by index.md and introduction.md
   installation.md, quickstart.md, troubleshooting.md, changelog.md
   user-guide/           using InkBeam
   reference/            annotation file format, Beamer tips
@@ -21,21 +25,46 @@ doc/
 ## Build locally
 
 ```powershell
-npm run docs
+npm run docs          # the website and the PDF manual
+npm run docs:html     # the website only
+npm run docs:pdf      # the PDF manual only
 ```
 
 `scripts/build-docs.ps1` creates a Python environment in
 `%LOCALAPPDATA%\InkBeam-build\docs-venv` (once), installs `doc/requirements.txt` and
-runs Sphinx with warnings treated as errors, like Read the Docs. The site is written to
-`%LOCALAPPDATA%\InkBeam-build\docs-html`; open `index.html` there. Both folders are
-outside the project so that synced project folders stay small.
+runs Sphinx with warnings treated as errors, like Read the Docs. Every build starts from
+scratch. The results are written outside the project, so that synced project folders
+stay small:
+
+- the website: `%LOCALAPPDATA%\InkBeam-build\docs-html\index.html`;
+- the PDF manual: `%LOCALAPPDATA%\InkBeam-build\docs-pdf\InkBeam-Manual.pdf`.
 
 Without the script:
 
 ```powershell
 python -m pip install -r doc/requirements.txt
 python -m sphinx -W -b html doc doc/_build/html
+python -m sphinx -W -b latex doc doc/_build/latex
+cd doc/_build/latex; latexmk -pdfxe InkBeam-Manual.tex
 ```
+
+## The PDF manual
+
+The PDF needs a TeX distribution with **XeLaTeX** and **latexmk** on `PATH`: TeX Live
+(the full scheme has everything) or MiKTeX (installs missing packages on first use). The
+text is set in GNU FreeFont (FreeSerif, FreeSans, FreeMono), Sphinx's default for
+XeLaTeX, which has the arrows, check marks and other symbols the pages use. The build
+fails when a character is missing from the fonts, because XeLaTeX would otherwise just
+leave it out.
+
+The manual starts at `manual.md`: each heading there becomes a part of the book (Getting
+started, User guide, Reference, Development) and each page a chapter. The website starts
+at `index.md`. When you add a page, add it to the toctrees of both files. `conf.py` keeps
+`manual.md` and `introduction.md` out of the website, so its navigation is not affected.
+
+`doc/conf.py` also works around a clash between Sphinx 9.2 and TeX Live 2025 (the
+`array` package release that Sphinx asks for), and gives the running head the height it
+needs.
 
 ## Screenshots
 
@@ -50,7 +79,7 @@ npm run docs:screenshots       # terminal 2
 
 `scripts/docs-screenshots.mjs` opens the demo decks in Microsoft Edge, annotates a slide,
 presents, uses the three pointers, opens the dialogs and the overview, inserts a
-whiteboard and switches to the dark theme, saving one image per step.
+whiteboard, switches to the dark theme and plays a video, saving one image per step.
 
 ## Publish on Read the Docs
 
@@ -58,7 +87,8 @@ whiteboard and switches to the dark theme, saving one image per step.
 2. Sign in at [readthedocs.org](https://readthedocs.org) (or Read the Docs for Business
    for private repositories) and **import** the repository.
 3. Read the Docs finds `.readthedocs.yaml`, installs `doc/requirements.txt` and builds
-   `doc/conf.py` with Python 3.13. Warnings fail the build, as locally.
+   `doc/conf.py` with Python 3.13. Warnings fail the build, as locally. It also builds
+   the PDF manual (`formats: [pdf]`) and offers it as a download.
 4. Every push to the default branch rebuilds the documentation. Tags can be activated
    as versions (for example `v0.2.0`).
 

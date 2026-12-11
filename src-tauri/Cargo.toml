@@ -1,6 +1,6 @@
 [package]
 name = "inkbeam"
-version = "0.2.0"
+version = "0.3.0"
 description = "Dual-screen presenter for LaTeX Beamer PDFs with live annotations"
 authors = ["InkBeam"]
 edition = "2021"
@@ -10,7 +10,7 @@ rust-version = "1.94"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 percent-encoding = "2"

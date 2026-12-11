@@ -1,5 +1,5 @@
-import type { PointerState } from '../core/types.ts';
-import type { SlideView } from '../ui/slide-view.ts';
+import type { PointerState, Rect } from '../core/types.ts';
+import type { MediaFrame, SlideView } from '../ui/slide-view.ts';
 import { LASER_TRAIL_MS, drawItems, drawLaser, drawPattern, type LaserPoint } from './canvas-render.ts';
 
 /** Laser trail and style, kept by each window so the trail can fade after the pointer leaves. */
@@ -30,8 +30,10 @@ export function trackPointer(trail: LaserTrail, state: PointerState | null): voi
 export function drawPointer(view: SlideView, ctx: CanvasRenderingContext2D, state: PointerState | null, trail: LaserTrail, onAsset: () => void): boolean {
   if (state?.mode === 'magnifier') drawMagnifier(view, ctx, state, onAsset);
   else if (state?.mode === 'blur') drawBlur(view, ctx, state);
+  // The lens and the blur copy the picture underneath: keep redrawing while a video plays.
+  const video = (state?.mode === 'magnifier' || state?.mode === 'blur') && !!view.mediaHooks?.playing();
 
-  if (!trail.points.length) return false;
+  if (!trail.points.length) return video;
   const now = performance.now();
   const laserOn = state?.mode === 'laser';
   drawLaser(ctx, trail.points, trail.color, trail.size, now, laserOn);
@@ -40,7 +42,25 @@ export function drawPointer(view: SlideView, ctx: CanvasRenderingContext2D, stat
   trail.points = keep;
   const fading = trail.points.some((p) => now - p.t < LASER_TRAIL_MS);
   if (!fading && !laserOn) trail.points = [];
-  return fading;
+  return fading || video;
+}
+
+/** Draw video frames like the video layer shows them (fitted, black bars, dimmed backdrop). */
+function drawFrames(ctx: CanvasRenderingContext2D, frames: MediaFrame[], region: Rect): void {
+  for (const f of frames) {
+    if (f.backdrop) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.82)';
+      ctx.fillRect(region.x, region.y, region.w, region.h);
+    }
+    const r = f.rect;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    const vw = f.el.videoWidth;
+    const vh = f.el.videoHeight;
+    if (!vw || !vh) continue;
+    const s = Math.min(r.w / vw, r.h / vh);
+    ctx.drawImage(f.el, r.x + (r.w - vw * s) / 2, r.y + (r.h - vh * s) / 2, vw * s, vh * s);
+  }
 }
 
 /** A round lens that shows the slide magnified around the pointer. */
@@ -72,6 +92,17 @@ function drawMagnifier(view: SlideView, ctx: CanvasRenderingContext2D, p: Pointe
       drawItems(ctx, c.items); // vector ink stays crisp at any zoom
     } else {
       ctx.drawImage(view.base, g.x, g.y, g.w, g.h); // already contains the ink
+    }
+    const frames = view.mediaHooks?.frames() ?? [];
+    if (frames.length) {
+      drawFrames(ctx, frames, g);
+      ctx.beginPath();
+      for (const f of frames) {
+        const r = f.backdrop ? g : f.rect;
+        ctx.rect(r.x, r.y, r.w, r.h);
+      }
+      ctx.clip();
+      drawItems(ctx, c.items); // the ink stays on top of the video
     }
   }
   ctx.restore();
@@ -107,6 +138,15 @@ function drawBlur(view: SlideView, ctx: CanvasRenderingContext2D, p: PointerStat
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(blurred, 0, 0);
+  const frames = view.mediaHooks?.frames() ?? [];
+  if (frames.length) {
+    // Videos are above the slide bitmap: blur their current frame as well.
+    ctx.save();
+    ctx.setTransform(s, 0, 0, s, -c.region.x * s, -c.region.y * s);
+    ctx.filter = `blur(${Math.max(0.5, p.blur * s).toFixed(1)}px)`;
+    drawFrames(ctx, frames, c.region);
+    ctx.restore();
+  }
   // Punch the sharp hole into the blurred overlay.
   ctx.globalCompositeOperation = 'destination-out';
   const hole = ctx.createRadialGradient(cx, cy, R * 0.82, cx, cy, R);

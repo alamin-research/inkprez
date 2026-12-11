@@ -26,12 +26,15 @@ Then build and test the desktop app (see {doc}`testing`).
 npm run installer
 ```
 
-This runs the release build and copies `InkBeam_<version>_x64-setup.exe` into the
-**`Installer`** folder at the top of the project, then rewrites
-`Installer/SHA256SUMS.txt` with the SHA-256 hash of every installer in the folder.
-Installers of earlier versions stay in the folder; delete them by hand when they are no
-longer needed. Set `INKBEAM_SKIP_BUILD=1` to package the result of the last build
-without rebuilding:
+This builds the PDF manual (`npm run docs:pdf`) and then the release build, with the
+manual added as a resource, so that the installer puts it next to `InkBeam.exe` as
+`InkBeam Manual.pdf`. The script checks that the manual is in the installer. It then
+copies `InkBeam_<version>_x64-setup.exe` and the manual, as
+`InkBeam_<version>_Manual.pdf`, into the **`Installer`** folder at the top of the
+project, and rewrites `Installer/SHA256SUMS.txt` with the SHA-256 hash of every
+installer and manual in the folder. Files of earlier versions stay in the folder; delete
+them by hand when they are no longer needed. Set `INKBEAM_SKIP_BUILD=1` to package the
+result of the last build without rebuilding:
 
 ```powershell
 $env:INKBEAM_SKIP_BUILD = '1'; npm run installer
@@ -45,6 +48,10 @@ checksum verification to the people who receive the installer.
 - NSIS installer, **per-user** (`installMode: currentUser`): no administrator rights,
   installs to `%LOCALAPPDATA%\InkBeam`, Start menu entry, optional desktop shortcut,
   uninstaller registered with Windows.
+- Installs the PDF manual as `InkBeam Manual.pdf` with a Start menu entry
+  *InkBeam Manual*. The entry comes from `src-tauri/windows/installer-hooks.nsh` (NSIS
+  hooks after installing and uninstalling). `npm run app:build` alone builds an
+  installer without the manual and without that entry.
 - Downloads the WebView2 runtime if it is missing.
 - Uses the InkBeam icon and the wizard images from `src-tauri/icons/`.
 - **Not code-signed.** SmartScreen warns about unsigned installers until they have a

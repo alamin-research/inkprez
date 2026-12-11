@@ -9,14 +9,16 @@ Files in this folder
 --------------------
   InkBeam_<version>_x64-setup.exe   Installer for 64-bit Windows 10 and Windows 11.
                                     The highest version number is the newest.
-  SHA256SUMS.txt                    SHA-256 checksums of the installers.
+  InkBeam_<version>_Manual.pdf      The InkBeam manual (also installed with the
+                                    program).
+  SHA256SUMS.txt                    SHA-256 checksums of the installers and manuals.
 
 Install
 -------
   1. Double-click InkBeam_<version>_x64-setup.exe and follow the wizard.
      No administrator rights are needed: InkBeam is installed for the current user
-     (in %LOCALAPPDATA%\InkBeam) and gets a Start menu entry and an optional desktop
-     shortcut.
+     (in %LOCALAPPDATA%\InkBeam) and gets Start menu entries for the program and for
+     its manual, and an optional desktop shortcut.
   2. The installer is not code-signed, so Windows SmartScreen may show
      "Windows protected your PC". Click "More info", then "Run anyway".
   3. InkBeam needs Microsoft Edge WebView2. It is part of Windows 11 and of updated
@@ -27,6 +29,8 @@ Use
 ---
   Start InkBeam from the Start menu, open a PDF (File > Open, or drag it onto the
   window), and press F5 to present. F1 lists all keyboard shortcuts.
+  Videos in the PDF play on the slide: click them, or press Alt+P / Alt+Q. Keep linked
+  video files (MP4 works best) next to the PDF.
   To open PDFs directly, right-click a PDF > Open with > Choose another app > InkBeam.
 
 Update
@@ -50,6 +54,7 @@ Verify a download (optional)
 
 Documentation
 -------------
-  The full user guide (presenting, annotating, pointers, export, keyboard shortcuts,
-  troubleshooting) is the InkBeam documentation built from the doc folder of the
-  source code with Sphinx (Read the Docs).
+  The InkBeam manual (presenting, annotating, pointers, videos, export, keyboard
+  shortcuts, troubleshooting) is InkBeam_<version>_Manual.pdf in this folder. After
+  installing, open it with Help > InkBeam Manual (PDF) in InkBeam or with the
+  "InkBeam Manual" entry in the Start menu.

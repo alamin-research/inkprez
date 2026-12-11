@@ -1,5 +1,6 @@
 import { isAudienceMessage, type SyncMessage } from '../core/sync.ts';
 import { basename } from '../core/util.ts';
+import { VideoLoadError } from '../core/video.ts';
 import type { DisplayInfo, FileDialogOptions, FileStat, Platform, WindowFrame } from './platform.ts';
 
 const CHANNEL = 'inkbeam-sync';
@@ -115,6 +116,23 @@ export class BrowserPlatform implements Platform {
 
   async openExternal(target: string): Promise<void> {
     if (/^(https?|mailto):/i.test(target)) window.open(target, '_blank', 'noopener');
+  }
+
+  async mediaFile(pdfPath: string, target: string): Promise<{ url: string; path: string }> {
+    if (pdfPath.startsWith('local:')) {
+      throw new VideoLoadError('missing', `${basename(target)}: videos next to a PDF chosen from disk can only be played in the InkBeam app`);
+    }
+    const url = new URL(target.replace(/\\/g, '/'), new URL(pdfPath, location.href)).href;
+    const res = await fetch(url, { method: 'HEAD' }).catch(() => null);
+    // A dev server answers unknown paths with its HTML page.
+    if (!res?.ok || (res.headers.get('content-type') ?? '').startsWith('text/html')) {
+      throw new VideoLoadError('missing', `${basename(target)} was not found (${url})`);
+    }
+    return { url, path: url };
+  }
+
+  async manualPath(): Promise<string | null> {
+    return null;
   }
 
   setTitle(title: string): void {

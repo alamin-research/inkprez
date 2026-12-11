@@ -2,14 +2,15 @@
 //   node tests/e2e/app-e2e.mjs [path\to\InkBeam.exe] [workDir]
 // Copies a demo deck into workDir, opens it via the command line, and checks the frameless
 // window and its title bar buttons, file I/O, autosave, the audience window and pointers,
-// export, auto-reload and shutdown. The app runs with a fresh WebView2 profile in workDir
+// export, auto-reload, videos (asset protocol, embedded clips, sound in the audience
+// window), the installed PDF manual and shutdown. The app runs with a fresh WebView2 profile in workDir
 // (WEBVIEW2_USER_DATA_FOLDER), so it starts with default settings and leaves the user's
 // own settings and recent files alone.
 import { chromium } from 'playwright-core';
 import { PDFDocument } from 'pdf-lib';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -202,6 +203,70 @@ try {
   await until(async () => existsSync(`${sidecar}.bak`), 'backup file', 5000);
   assert.ok(inkOnLastPage(readFileSync(`${sidecar}.bak`, 'utf8')), 'the backup keeps the annotation of the removed page');
   await page.locator('.toast.error', { hasText: 'deck with spaces.inkbeam.json.bak' }).waitFor({ timeout: 5000 });
+
+  step('videos: a linked file (asset protocol) and an embedded clip play in step in both windows');
+  const videoPdf = join(work, 'video deck.pdf');
+  copyFileSync(join(root, 'tests', 'decks', 'demo-video.pdf'), videoPdf);
+  copyFileSync(join(root, 'tests', 'decks', 'clip.mp4'), join(work, 'clip.mp4'));
+  await page.evaluate((p) => window.inkbeam.openPdf(p), videoPdf);
+  await page.waitForFunction(() => document.querySelector('.st-counter')?.textContent?.trim() === '1 / 11', null, { timeout: 20000 });
+  await page.keyboard.press('Escape'); // pointer tool: a click plays the video
+  await page.keyboard.press('F5');
+  const aud = await until(async () => ctx.pages().find((p) => p.url().includes('view=audience')), 'audience page');
+  watch(aud, 'audience');
+  await aud.waitForFunction(() => document.querySelector('.audience-waiting')?.hidden === true, null, { timeout: 20000 });
+  const videoState = (pg, view) =>
+    pg.evaluate((sel) => {
+      const v = document.querySelector(`${sel} .video-box video`);
+      return v && { paused: v.paused, time: v.currentTime, muted: v.muted, src: v.src, error: v.error?.code ?? 0 };
+    }, view);
+  for (const [n, scheme] of [[2, 'http://asset.localhost/'], [6, 'blob:']]) {
+    await page.keyboard.type(String(n));
+    await page.keyboard.press('Enter');
+    await page.waitForFunction((k) => window.inkbeam.index === k - 1 && window.inkbeam.videos.specs.length === 1, n, { timeout: 10000 });
+    // A quiet test: the audience's video plays unmuted (the app's choice, and what WebView2's
+    // autoplay policy has to allow) but at volume 0.
+    await aud.waitForFunction(() => document.querySelectorAll('.audience-view .video-box video').length === 1, null, { timeout: 10000 });
+    await aud.evaluate(() => document.querySelectorAll('.audience-view video').forEach((v) => (v.volume = 0)));
+    const c = await page.evaluate(() => {
+      const app = window.inkbeam;
+      const css = app.current.pageRectToCss(app.videos.specs[0].rect);
+      const b = app.current.base.getBoundingClientRect();
+      return { x: b.left + css.left + css.width / 2, y: b.top + css.top + css.height / 2 };
+    });
+    await page.mouse.click(c.x, c.y);
+    const pv = await until(async () => {
+      const v = await videoState(page, '.slide-view.current');
+      return v && !v.paused && v.time > 0.5 ? v : null;
+    }, `page ${n}: the presenter's video plays`, 10000);
+    assert.ok(pv.src.startsWith(scheme), `page ${n}: ${pv.src}`);
+    assert.equal(pv.muted, true, 'the presenter window is muted while presenting');
+    const av = await until(async () => {
+      const v = await videoState(aud, '.audience-view');
+      return v && !v.paused && v.time > 0.5 ? v : null;
+    }, `page ${n}: the audience's video plays`, 10000);
+    assert.equal(av.muted, false, 'the audience window plays the sound, without a click into it');
+    assert.ok(Math.abs(av.time - (await videoState(page, '.slide-view.current')).time) < 0.8, 'in step');
+    if (n === 2) await aud.screenshot({ path: join(work, 'app-audience-video.png') });
+    await page.keyboard.press('Alt+q');
+    await until(async () => (await videoState(aud, '.audience-view'))?.paused, 'Alt+Q stops the audience video', 5000);
+  }
+  await page.keyboard.press('F5');
+  await page.waitForFunction(() => !window.inkbeam.presenting, null, { timeout: 10000 });
+
+  step('Help menu: the PDF manual installed next to the program');
+  const manual = join(dirname(exe), 'InkBeam Manual.pdf');
+  const manualFile = await page.evaluate(() => window.inkbeam.manualFile);
+  if (existsSync(manual)) {
+    // npm run installer builds the app with the manual as a resource.
+    assert.ok(manualFile && /^[a-z]:\\/i.test(manualFile), `a plain path for the Windows shell: ${manualFile}`);
+    // Build folders may be junctions (Box Drive projects): compare the real paths.
+    const real = (f) => realpathSync.native(f).toLowerCase();
+    assert.equal(real(manualFile), real(manual), 'the manual next to InkBeam.exe');
+  } else {
+    assert.equal(manualFile, null, 'without the manual (npm run app:build) the menu item is disabled');
+  }
+  console.log(`  manual: ${manualFile ?? 'not included in this build'}`);
 
   step('title bar minimize button');
   await page.locator('.win-controls .win-btn.min').click();

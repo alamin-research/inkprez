@@ -56,6 +56,28 @@ the zoom suggests. Text and lines stay readable.
 The blurred image is computed once per slide and size, then reused. Very strong blur
 on very large screens takes longer the first time. A smaller blur radius helps.
 
+## Videos
+
+**A video shows only its picture.** Select the pointer tool ({kbd}`Esc`) and click the
+video, or press {kbd}`Alt+P`. Videos start by themselves only during a presentation.
+
+**"Video not found".** A linked video must be at the path written in the PDF (relative
+to the PDF's folder) or next to the PDF. Copy the video files together with the PDF. See
+{doc}`user-guide/videos`.
+
+**"… cannot be played in InkBeam: its video format is not supported".** InkBeam plays
+MP4 (H.264) and WebM videos. Convert the video to MP4 (see {doc}`user-guide/videos`). In
+the desktop app, **Open in video player** in the message plays the file in your usual
+player.
+
+**No sound.** While you present, the sound comes from the audience window; the presenter
+window is muted on purpose. Check the Windows volume and the volume mixer, and whether
+the link has the `mute` option. If a message says the audience window was not allowed to
+play sound, click once into the audience window and start the video again.
+
+**The video stutters.** Both windows play the video, so very large videos (4K, high bit
+rates) can be too much for a slow computer. A 1080p MP4 is plenty for a projector.
+
 ## Annotations and files
 
 **"Could not save annotations" / ⚠ Not saved.**

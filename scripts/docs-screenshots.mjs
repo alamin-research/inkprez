@@ -202,6 +202,29 @@ try {
   await page.waitForTimeout(500);
   await shot(page, 'notes-deck');
 
+  console.log('Video');
+  await page.goto(`${BASE}?open=/tests/decks/demo-video.pdf&frame=1`);
+  await waitCounter(page, '1 / 11');
+  await page.keyboard.type('2');
+  await page.keyboard.press('Enter');
+  await waitCounter(page, '2 / 11');
+  await waitRendered(page, '.slide-view.current .sv-base');
+  await page.keyboard.press('Escape'); // pointer tool: a click plays the video
+  {
+    const c = await page.evaluate(() => {
+      const app = window.inkbeam;
+      const css = app.current.pageRectToCss(app.videos.specs[0].rect);
+      const b = app.current.base.getBoundingClientRect();
+      return { x: b.left + css.left + css.width / 2, y: b.top + css.top + css.height / 2, bottom: b.top + css.top + css.height };
+    });
+    await page.mouse.click(c.x, c.y);
+    await page.waitForFunction(() => (document.querySelector('.slide-view.current video')?.currentTime ?? 0) > 2.2, null, { timeout: 15000 });
+    await page.keyboard.press('Alt+p'); // paused: a steady picture
+    await page.mouse.move(c.x, c.bottom - 12); // over the control bar, which is then fully opaque
+    await page.waitForTimeout(400);
+  }
+  await shot(page.locator('.slide-view.current'), 'video');
+
   if (errors.length) console.log('Page errors:\n  ' + errors.join('\n  '));
   console.log(`Screenshots written to ${out}`);
 } finally {

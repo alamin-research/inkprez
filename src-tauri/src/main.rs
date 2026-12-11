@@ -22,6 +22,18 @@ struct FileStat {
     size: u64,
 }
 
+/// Video and sound files slides may play (the list in src/core/video.ts).
+const MEDIA_EXTENSIONS: &[&str] = &[
+    "mp4", "m4v", "mov", "webm", "ogv", "mkv", "avi", "wmv", "asf", "mpg", "mpeg", "flv", "3gp", "mp3", "m4a", "aac", "wav",
+    "ogg", "oga", "opus", "flac", "wma",
+];
+
+fn is_media(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| MEDIA_EXTENSIONS.iter().any(|m| e.eq_ignore_ascii_case(m)))
+}
+
 fn describe(path: &str, e: impl std::fmt::Display) -> String {
     format!("{path}: {e}")
 }
@@ -119,13 +131,16 @@ async fn reveal_in_folder(path: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Open a web link from a slide, or a PDF the app wrote, with the default program.
+/// Open a web link from a slide, a PDF (one the app wrote, the manual) or a video from a
+/// slide with the default program.
 #[tauri::command]
 async fn open_external(target: String) -> Result<(), String> {
     let lower = target.to_ascii_lowercase();
     let is_link = lower.starts_with("http://") || lower.starts_with("https://") || lower.starts_with("mailto:");
-    let is_pdf = Path::new(&target).extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) && Path::new(&target).is_file();
-    if !is_link && !is_pdf {
+    let file = Path::new(&target);
+    let is_pdf = file.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) && file.is_file();
+    let is_video = is_media(file) && file.is_file();
+    if !is_link && !is_pdf && !is_video {
         return Err(format!("refusing to open {target}"));
     }
     #[cfg(windows)]
@@ -138,6 +153,36 @@ async fn open_external(target: String) -> Result<(), String> {
     let mut cmd = std::process::Command::new("xdg-open");
     cmd.arg(&target).spawn().map_err(|e| e.to_string())?;
     Ok(())
+}
+
+/// Let the windows load a video or sound file named in the slides (asset protocol).
+/// Returns its full path, or None when there is no such file.
+#[tauri::command]
+async fn allow_media(app: tauri::AppHandle, path: String) -> Result<Option<String>, String> {
+    let full = std::path::absolute(&path).map_err(|e| describe(&path, e))?;
+    if !is_media(&full) || !full.is_file() {
+        return Ok(None);
+    }
+    app.asset_protocol_scope().allow_file(&full).map_err(|e| e.to_string())?;
+    Ok(Some(full.to_string_lossy().into_owned()))
+}
+
+/// The PDF manual installed with the app, if there is one.
+#[tauri::command]
+fn manual_path(app: tauri::AppHandle) -> Option<String> {
+    let path = app.path().resource_dir().ok()?.join("InkBeam Manual.pdf");
+    path.is_file().then(|| plain_path(&path))
+}
+
+/// `C:\...` for a canonical `\\?\C:\...` path (the resource folder is one). Windows shell
+/// functions, such as the one open_external uses, and people expect the plain form.
+fn plain_path(path: &Path) -> String {
+    let s = path.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else {
+        s.strip_prefix(r"\\?\").unwrap_or(&s).to_string()
+    }
 }
 
 #[tauri::command]
@@ -176,6 +221,8 @@ fn main() {
             startup_file,
             reveal_in_folder,
             open_external,
+            allow_media,
+            manual_path,
             put_shared_doc,
             get_shared_doc
         ])

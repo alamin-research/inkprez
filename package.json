@@ -1,7 +1,7 @@
 {
   "name": "inkbeam",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Dual-screen presenter for LaTeX Beamer PDFs with live ink annotations.",
   "type": "module",
   "scripts": {
@@ -17,6 +17,8 @@
     "icons": "node scripts/make-icons.mjs",
     "installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-installer.ps1",
     "docs": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-docs.ps1",
+    "docs:html": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-docs.ps1 -Format html",
+    "docs:pdf": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-docs.ps1 -Format pdf",
     "docs:screenshots": "node scripts/docs-screenshots.mjs",
     "test": "node tests/run-unit-tests.mjs"
   },

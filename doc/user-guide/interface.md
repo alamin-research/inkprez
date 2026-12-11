@@ -50,6 +50,8 @@ From left to right:
 6. **Presentation:** slide overview, black screen, white screen, freeze audience, and the
    **Present / Stop** button.
 
+Videos on the slide get their own control bar in the presenter window; see {doc}`videos`.
+
 Hover over any button to see what it does and its keyboard shortcut.
 
 ## Slides
@@ -75,7 +77,8 @@ Drag the splitters between the panels to change their sizes; InkBeam remembers t
   the slide overview.
 - **Frame 3/7 · overlay 1/3** - the Beamer frame and the overlay within it.
 - **Go to 12…** appears while you type a slide number.
-- **Time** - elapsed presentation time with start/pause and reset buttons. With a talk
+- **Time** - elapsed presentation time with start/pause and reset buttons. It starts
+  with the presentation and goes back to zero when the presentation ends. With a talk
   duration set, the time turns orange at 85 % and red when the time is up.
 - **Clock** - the current time.
 - **Save state** - *✓ Annotations saved*, *● Unsaved changes*, *Saving…* or

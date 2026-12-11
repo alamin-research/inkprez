@@ -13,17 +13,21 @@
 ## Install
 
 The installer is distributed in the **`Installer`** folder of the InkBeam project as
-`InkBeam_<version>_x64-setup.exe`, together with `SHA256SUMS.txt` and a short
-`README.txt`. The highest version number is the newest.
+`InkBeam_<version>_x64-setup.exe`. Next to it are this manual as a PDF
+(`InkBeam_<version>_Manual.pdf`), `SHA256SUMS.txt` and a short `README.txt`. The highest
+version number is the newest.
 
 1. Double-click `InkBeam_<version>_x64-setup.exe`.
 2. Windows SmartScreen may say *Windows protected your PC*, because the installer is not
    code-signed. Click **More info**, then **Run anyway**.
 3. Follow the wizard. InkBeam is installed **for the current user only**, so no
    administrator rights are needed. The default folder is `%LOCALAPPDATA%\InkBeam`.
-   A Start menu entry is created, and you can add a desktop shortcut.
+   The Start menu gets two entries, **InkBeam** and **InkBeam Manual**, and you can add
+   a desktop shortcut.
 
-Start InkBeam from the Start menu. The {doc}`quickstart` shows the first steps.
+Start InkBeam from the Start menu. The {doc}`quickstart` shows the first steps. This
+manual is installed with the program: **Help → InkBeam Manual (PDF)** opens it in your
+PDF viewer.
 
 ### Verify the download (optional)
 
@@ -31,7 +35,7 @@ Compare the SHA-256 hash of the installer with the line for that file in
 `SHA256SUMS.txt`, for example in PowerShell:
 
 ```powershell
-Get-FileHash .\InkBeam_0.2.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\InkBeam_0.3.0_x64-setup.exe -Algorithm SHA256
 ```
 
 ## Open PDFs with InkBeam
@@ -61,6 +65,7 @@ uninstaller offers to delete the application data (your settings and recent file
 | What | Where |
 | --- | --- |
 | Program | `%LOCALAPPDATA%\InkBeam\InkBeam.exe` (default install folder) |
+| This manual | `%LOCALAPPDATA%\InkBeam\InkBeam Manual.pdf` |
 | Annotations of a PDF | `<name>.inkbeam.json` in the same folder as `<name>.pdf` (see {doc}`reference/annotation-file`) |
 | Settings, recent files | the app's WebView2 profile in `%LOCALAPPDATA%\app.inkbeam.presenter` |
 

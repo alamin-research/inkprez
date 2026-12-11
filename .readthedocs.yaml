@@ -10,6 +10,10 @@ sphinx:
   configuration: doc/conf.py
   fail_on_warning: true
 
+# The PDF manual (LaTeX), offered for download next to the HTML pages.
+formats:
+  - pdf
+
 python:
   install:
     - requirements: doc/requirements.txt

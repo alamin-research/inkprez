@@ -1,10 +1,12 @@
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { PhysicalPosition } from '@tauri-apps/api/dpi';
 import { emitTo, type UnlistenFn } from '@tauri-apps/api/event';
 import { WebviewWindow, getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { availableMonitors, currentMonitor, type Monitor } from '@tauri-apps/api/window';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import type { PresenterMessage, SyncMessage } from '../core/sync.ts';
+import { basename, dirname, joinPath } from '../core/util.ts';
+import { VideoLoadError, isAbsolutePath } from '../core/video.ts';
 import type { DisplayInfo, FileDialogOptions, FileStat, Platform, WindowFrame } from './platform.ts';
 
 const EVENT = 'inkbeam-sync';
@@ -100,6 +102,22 @@ export class TauriPlatform implements Platform {
 
   async openExternal(target: string): Promise<void> {
     await invoke('open_external', { target });
+  }
+
+  async mediaFile(pdfPath: string, target: string): Promise<{ url: string; path: string }> {
+    const native = target.replace(/\//g, '\\');
+    const dir = dirname(pdfPath);
+    // As written in the PDF; then next to the PDF, for talks copied to another computer.
+    const candidates = [isAbsolutePath(target) ? native : joinPath(dir, native), joinPath(dir, basename(native))];
+    for (const candidate of [...new Set(candidates)]) {
+      const path = await invoke<string | null>('allow_media', { path: candidate });
+      if (path) return { url: convertFileSrc(path), path };
+    }
+    throw new VideoLoadError('missing', `${basename(native)} was not found (looked in ${candidates[0]})`);
+  }
+
+  manualPath(): Promise<string | null> {
+    return invoke<string | null>('manual_path');
   }
 
   // ---- window ------------------------------------------------------------------------
