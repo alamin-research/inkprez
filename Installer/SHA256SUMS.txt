@@ -1,3 +1,0 @@
-952e39e5d37755f35ebcd6ddc1aa02e701220330fc89ad43c8e56fae0b142633  InkBeam_0.2.0_x64-setup.exe
-ba4c5f0db9add018b55e7070436d908cc30c07d6f6e79d74463c058f9b9fcb64  InkBeam_0.3.0_Manual.pdf
-b65cd108c6ca9273256dfc55bffb6b2c38854a50d98d36aaa34bc33484a56c6c  InkBeam_0.3.0_x64-setup.exe

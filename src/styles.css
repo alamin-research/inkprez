@@ -785,6 +785,26 @@ svg {
   color: #fff;
 }
 
+.tb-display {
+  height: 32px;
+  width: 150px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.tb-display:hover {
+  border-color: var(--border-2);
+}
+
+.tb-display[hidden] {
+  display: none;
+}
+
 .tb-present {
   display: inline-flex;
   align-items: center;

@@ -19,7 +19,8 @@ Built with Tauri 2 (Rust), TypeScript, pdf.js (rendering) and pdf-lib (export).
    `InkBeam.exe slides.pdf` ("Open with" in Explorer works too).
 2. **Present.** Press **F5**. The audience window goes full screen on the second display.
    With a single display it opens as a normal window: move it to the projector and
-   double-click it to make it full screen. View → Audience Display chooses the screen.
+   double-click it to make it full screen. The screen list next to the Present button (or View → Audience Display)
+   chooses the screen.
 3. **Annotate.** Draw on the large slide in the presenter window. The audience sees each
    stroke as you draw it.
 4. **Save.** Annotations save automatically to `<name>.inkbeam.json` beside the PDF.

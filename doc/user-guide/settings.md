@@ -39,7 +39,7 @@ These settings are saved automatically and restored the next time InkBeam starts
 | Keep annotations across overlays | **View** menu |
 | Whiteboard background | **Edit → Whiteboard Background** |
 | Talk duration | **Tools → Set Talk Duration…** |
-| Audience display | **View → Audience Display** |
+| Audience display | screen list next to **Present**, **View → Audience Display** |
 | Panel sizes | splitters between the panels |
 | Reload when the PDF changes | **File** menu |
 | Export options | **File → Save PDF with Annotations…** dialog |

@@ -18,10 +18,13 @@ The audience window: the slide and the annotations, nothing else.
 ### Choosing the display
 
 With two or more displays, the audience window goes **full screen on a display other
-than the one showing the presenter window**. **View → Audience Display** lists the
-connected displays; pick the projector there (the choice is remembered), or *In a
-window* to keep the audience view in a normal window. Changing the display while
-presenting moves the audience window immediately.
+than the one showing the presenter window**. With several projectors or monitors, pick
+the one for the audience in the **screen list next to the Present button** (or under
+**View → Audience Display**). It lists the connected displays by number and resolution;
+the presenter's own display is shown but cannot be chosen. *In a window* keeps the
+audience view in a normal window. The choice is remembered; if that display is not
+connected next time, the first other display is used. Changing the display while
+presenting moves the audience window at once, and the timer keeps running.
 
 With a single display, the audience view opens in a window. Move it where you need it
 and **double-click** it (or press {kbd}`F11` in it) to toggle full screen. This is also

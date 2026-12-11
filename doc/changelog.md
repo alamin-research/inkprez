@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 - 2026-12-11
+
+- **Choose the audience screen from the toolbar:** a screen list next to the **Present**
+  button picks the display for the audience view, useful with several projectors or
+  monitors. It lists the connected displays (the presenter's own cannot be chosen) and
+  *In a window*, and updates when a display is plugged in.
+- **Fixes:** *In a window* under **View → Audience Display** was ignored when a second
+  display was connected; moving the audience view to another display during a talk no
+  longer restarts the timer.
+
 ## 0.4.0 - 2026-12-11
 
 - **Go to a slide by typing its number**, as in PowerPoint: {kbd}`5` jumps to slide 5. The

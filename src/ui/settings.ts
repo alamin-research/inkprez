@@ -19,6 +19,9 @@ export const SIZE_PRESETS: Record<StyleKey, number[]> = {
 
 export type Theme = 'light' | 'dark';
 
+/** `audienceDisplay` value: show the audience view in a window, not full screen on a display. */
+export const AUDIENCE_IN_WINDOW = 'window';
+
 /** Writing hand: the pen cursor leans the way that hand holds a pen. */
 export type Handedness = 'right' | 'left';
 
@@ -103,6 +106,7 @@ export interface Settings {
   notesDefault: NotesSetting;
   talkMinutes: number;
   recent: string[];
+  /** Display id for the audience view, AUDIENCE_IN_WINDOW, or null: the first display other than the presenter's. */
   audienceDisplay: string | null;
   sideWidth: number;
   nextRatio: number;

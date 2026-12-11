@@ -27,13 +27,13 @@ the presenter view:
 
 Move through the slides with {kbd}`→` / {kbd}`←`, {kbd}`Space`, {kbd}`PgDn` /
 {kbd}`PgUp`, the mouse wheel or a presentation clicker. {kbd}`↓` / {kbd}`↑` skip whole
-Beamer frames instead of single overlays. Type a number and {kbd}`Enter` to jump to a
+Beamer frames instead of single overlays. Type a slide number to jump to that
 slide, or press {kbd}`G` for an overview of all slides.
 
 :::{tip}
 With only one display, the audience view opens as a window. Drag it to the projector
-and double-click it to make it full screen. **View → Audience Display** chooses the
-screen explicitly.
+and double-click it to make it full screen. With several displays, the screen list next
+to the **Present** button (or **View → Audience Display**) chooses the screen.
 :::
 
 ## 3. Write on the slides

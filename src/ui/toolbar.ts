@@ -1,9 +1,10 @@
 import type { ScreenMode, ToolId } from '../core/types.ts';
 import { isPointerTool } from '../ink/tools.ts';
 import { sliderField, type SliderField } from './controls.ts';
+import type { DisplayInfo } from '../platform/platform.ts';
 import { h } from './dom.ts';
 import { icons, type IconName } from './icons.ts';
-import { LASER_SIZES, POINTER_LIMITS, SIZE_PRESETS, ZOOM_STEPS, styleKeyFor, type NumericPointerKey, type PointerSettings, type Settings, type StyleKey } from './settings.ts';
+import { AUDIENCE_IN_WINDOW, LASER_SIZES, POINTER_LIMITS, SIZE_PRESETS, ZOOM_STEPS, styleKeyFor, type NumericPointerKey, type PointerSettings, type Settings, type StyleKey } from './settings.ts';
 
 export interface ToolbarState {
   hasDoc: boolean;
@@ -14,6 +15,10 @@ export interface ToolbarState {
   frozen: boolean;
   selection: boolean;
   onWhiteboard: boolean;
+  /** Connected displays (none in the browser version). */
+  displays: DisplayInfo[];
+  /** Where the audience view is (or goes on F5): a display id or AUDIENCE_IN_WINDOW. */
+  audienceDisplay: string;
 }
 
 export interface ToolbarHost {
@@ -34,6 +39,8 @@ export interface ToolbarHost {
   setScreen(m: ScreenMode): void;
   toggleFreeze(): void;
   togglePresentation(): void;
+  chooseDisplay(choice: string): void;
+  refreshDisplays(): void;
 }
 
 const TOOLS: { id: ToolId; icon: IconName; title: string }[] = [
@@ -79,6 +86,9 @@ export class Toolbar {
   private whiteBtn: HTMLButtonElement;
   private freezeBtn: HTMLButtonElement;
   private presentBtn: HTMLButtonElement;
+  private displaySelect: HTMLSelectElement;
+  /** The displays the select's options were built for; rebuilt only when they change, so an open list stays open. */
+  private displayKey = '';
   private docOnly: HTMLElement[] = [];
 
   constructor(host: ToolbarHost) {
@@ -113,7 +123,14 @@ export class Toolbar {
     this.whiteBtn = iconButton('white', 'White screen (W)', () => host.setScreen(host.state().screen === 'white' ? 'normal' : 'white'));
     this.freezeBtn = iconButton('freeze', 'Freeze audience screen (F)', () => host.toggleFreeze());
     this.presentBtn = h('button', { class: 'tb-present', onclick: () => host.togglePresentation(), title: 'Start / stop presentation (F5)' });
-    const show = h('div', { class: 'tb-group right' }, overview, this.blackBtn, this.whiteBtn, this.freezeBtn, this.presentBtn);
+    this.displaySelect = h('select', { class: 'tb-display', title: 'Screen for the audience view', 'aria-label': 'Screen for the audience view' });
+    this.displaySelect.addEventListener('pointerdown', () => host.refreshDisplays());
+    this.displaySelect.addEventListener('focus', () => host.refreshDisplays());
+    this.displaySelect.addEventListener('change', () => {
+      host.chooseDisplay(this.displaySelect.value);
+      this.displaySelect.blur(); // arrow keys go back to changing slides
+    });
+    const show = h('div', { class: 'tb-group right' }, overview, this.blackBtn, this.whiteBtn, this.freezeBtn, this.displaySelect, this.presentBtn);
 
     this.docOnly = [tools, this.palette, this.sizeGroup, this.optionGroup, edit, show];
     this.el = h('div', { class: 'toolbar' }, tools, this.palette, this.sizeGroup, this.optionGroup, edit, h('div', { class: 'tb-spacer' }), show);
@@ -144,6 +161,24 @@ export class Toolbar {
     this.freezeBtn.classList.toggle('active', st.frozen);
     this.presentBtn.innerHTML = (st.presenting ? icons.stop : icons.play) + `<span>${st.presenting ? 'Stop' : 'Present'}</span>`;
     this.presentBtn.classList.toggle('live', st.presenting);
+    this.syncDisplays(st);
+  }
+
+  /** The audience screen list: every display (the presenter's own one disabled) and "In a window". */
+  private syncDisplays(st: ToolbarState): void {
+    const key = JSON.stringify(st.displays.map((d) => [d.id, d.label, d.primary, d.current]));
+    if (key !== this.displayKey) {
+      this.displayKey = key;
+      this.displaySelect.replaceChildren(
+        ...st.displays.map((d) => {
+          const notes = [d.primary ? 'main' : '', d.current ? 'presenter screen' : ''].filter(Boolean).join(', ');
+          return h('option', { value: d.id, disabled: d.current }, d.label + (notes ? ` — ${notes}` : ''));
+        }),
+        h('option', { value: AUDIENCE_IN_WINDOW }, 'In a window'),
+      );
+    }
+    this.displaySelect.hidden = st.displays.length === 0;
+    this.displaySelect.value = st.audienceDisplay;
   }
 
   /** Palette and size presets of the drawing style that belongs to the current tool. */

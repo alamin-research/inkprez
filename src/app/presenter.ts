@@ -17,6 +17,7 @@ import { icons } from '../ui/icons.ts';
 import { Menubar, type MenuDef, type MenuEntry } from '../ui/menubar.ts';
 import { Overview } from '../ui/overview.ts';
 import {
+  AUDIENCE_IN_WINDOW,
   DEFAULT_SETTINGS,
   LASER_SIZES,
   SIZE_PRESETS,
@@ -110,6 +111,8 @@ export class PresenterApp {
   // presentation
   private presenting = false;
   private audienceLabel = '';
+  /** Where the open audience view is: a display id or AUDIENCE_IN_WINDOW. */
+  private audienceOn = AUDIENCE_IN_WINDOW;
   private screen: ScreenMode = 'normal';
   private frozen = false;
   private readonly timer = new Timer();
@@ -213,6 +216,8 @@ export class PresenterApp {
       setScreen: (m) => this.setScreen(m),
       toggleFreeze: () => this.toggleFreeze(),
       togglePresentation: () => void this.togglePresentation(),
+      chooseDisplay: (choice) => void this.chooseAudienceDisplay(choice),
+      refreshDisplays: () => void this.refreshDisplays(),
     });
     // Menu bar = title bar: logo, menus, document title (drag area), theme switch, window buttons.
     const brand = h('div', { class: 'brand' }, h('img', { src: 'logo.svg', alt: '', draggable: 'false' }), h('span', null, 'InkBeam'));
@@ -382,6 +387,7 @@ export class PresenterApp {
 
   private async refreshDisplays(): Promise<void> {
     this.displays = await this.p.listDisplays().catch(() => []);
+    this.toolbar?.sync();
   }
 
   // =====================================================================================
@@ -1118,13 +1124,15 @@ export class PresenterApp {
     else await this.startPresentation();
   }
 
-  private async startPresentation(display?: DisplayInfo | null): Promise<void> {
+  /** Open the audience view where it is set to go; while presenting, move it there. */
+  private async startPresentation(): Promise<void> {
     if (!this.doc) {
       toast('Open a PDF first.');
       return;
     }
     await this.refreshDisplays();
-    const target = display !== undefined ? display : this.pickDisplay();
+    const target = this.pickDisplay();
+    const moving = this.presenting;
     try {
       await this.p.openAudience(target);
     } catch (e) {
@@ -1133,13 +1141,16 @@ export class PresenterApp {
     }
     this.presenting = true;
     this.audienceLabel = target ? target.label : 'window';
-    // The talk is timed from zero, even after a rehearsal with F9.
-    this.timer.reset();
-    this.timer.start();
+    this.audienceOn = target?.id ?? AUDIENCE_IN_WINDOW;
+    if (!moving) {
+      // The talk is timed from zero, even after a rehearsal with F9.
+      this.timer.reset();
+      this.timer.start();
+    }
     this.sendDoc();
     this.syncAudience(true);
-    this.videos.presentationStarted();
-    if (!target) {
+    if (!moving) this.videos.presentationStarted();
+    if (!target && this.s.audienceDisplay !== AUDIENCE_IN_WINDOW) {
       toast(
         this.displays.length > 1
           ? 'The audience view opened in a window.'
@@ -1151,9 +1162,14 @@ export class PresenterApp {
     this.toolbar.sync();
   }
 
+  /**
+   * The display for the audience view: the chosen one if it is connected and not the
+   * presenter's own, otherwise the first other display; null means a window.
+   */
   private pickDisplay(): DisplayInfo | null {
-    if (this.displays.length < 2) return null;
-    return this.displays.find((d) => d.id === this.s.audienceDisplay && !d.current) ?? this.displays.find((d) => !d.current) ?? null;
+    if (this.s.audienceDisplay === AUDIENCE_IN_WINDOW) return null;
+    const others = this.displays.filter((d) => !d.current);
+    return others.find((d) => d.id === this.s.audienceDisplay) ?? others[0] ?? null;
   }
 
   private async stopPresentation(): Promise<void> {
@@ -1182,10 +1198,12 @@ export class PresenterApp {
     this.toolbar.sync();
   }
 
-  private async moveAudience(d: DisplayInfo | null): Promise<void> {
-    this.s.audienceDisplay = d?.id ?? null;
+  /** Choose the audience screen (a display id or AUDIENCE_IN_WINDOW); a running presentation moves there. */
+  private async chooseAudienceDisplay(choice: string): Promise<void> {
+    this.s.audienceDisplay = choice;
     this.persist();
-    if (this.presenting) await this.startPresentation(d);
+    this.toolbar.sync();
+    if (this.presenting && choice !== this.audienceOn) await this.startPresentation();
   }
 
   private send(msg: PresenterMessage): void {
@@ -1291,6 +1309,8 @@ export class PresenterApp {
       frozen: this.frozen,
       selection: this.tools?.selection.size > 0,
       onWhiteboard: this.currentSlide()?.source.kind === 'blank',
+      displays: this.displays,
+      audienceDisplay: this.presenting ? this.audienceOn : (this.pickDisplay()?.id ?? AUDIENCE_IN_WINDOW),
     };
   }
 
@@ -1603,16 +1623,20 @@ export class PresenterApp {
             { label: this.presenting ? 'Stop Presentation' : 'Start Presentation', shortcut: 'F5', enabled: hasDoc() || this.presenting, action: () => void this.togglePresentation() },
             {
               label: 'Audience Display',
-              submenu: () => [
-                ...this.displays.map((d) => ({
-                  label: d.label + (d.current ? ' — presenter screen' : ''),
-                  radio: true,
-                  checked: this.s.audienceDisplay === d.id,
-                  action: () => void this.moveAudience(d),
-                })),
-                '-' as const,
-                { label: 'In a window', radio: true, checked: this.s.audienceDisplay === null, action: () => void this.moveAudience(null) },
-              ],
+              submenu: () => {
+                const at = this.toolbarState().audienceDisplay;
+                return [
+                  ...this.displays.map((d) => ({
+                    label: d.label + (d.current ? ' — presenter screen' : ''),
+                    radio: true,
+                    checked: at === d.id,
+                    enabled: !d.current,
+                    action: () => void this.chooseAudienceDisplay(d.id),
+                  })),
+                  '-' as const,
+                  { label: 'In a window', radio: true, checked: at === AUDIENCE_IN_WINDOW, action: () => void this.chooseAudienceDisplay(AUDIENCE_IN_WINDOW) },
+                ];
+              },
             },
             '-',
             { label: 'Black Screen', shortcut: 'B', checked: this.screen === 'black', enabled: hasDoc(), action: () => this.setScreen(this.screen === 'black' ? 'normal' : 'black') },
@@ -1732,6 +1756,8 @@ export class PresenterApp {
     };
     this.current.el.addEventListener('wheel', (e) => wheel(e, true), { passive: false });
     this.nextView.el.addEventListener('wheel', (e) => wheel(e, false), { passive: false });
+    // A projector plugged in or out shows up in the audience screen list on return to the window.
+    window.addEventListener('focus', () => void this.refreshDisplays());
     window.addEventListener('beforeunload', () => {
       if (this.p.kind === 'browser') void this.flushSave();
     });

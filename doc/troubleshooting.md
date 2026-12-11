@@ -23,12 +23,14 @@ Click InkBeam in the taskbar and press {kbd}`Win+↑` to maximize it, or {kbd}`W
 **The audience view opens in a window instead of on the projector.**
 Windows must use *Extend these displays* (press {kbd}`Win+P` → **Extend**). With
 *Duplicate*, there is only one display and InkBeam opens a window. Check
-**View → Audience Display**: if *In a window* is selected, choose the projector. You can
+the screen list next to the **Present** button (or **View → Audience Display**): if
+*In a window* is selected, choose the projector. You can
 always drag the window to the projector and double-click it for full screen.
 
 **The audience view is on the wrong display.**
-Choose the right one under **View → Audience Display** while presenting; the window moves
-at once and the choice is remembered.
+Choose the right one in the screen list next to the **Present** button (or under
+**View → Audience Display**), also while presenting: the window moves at once and the
+choice is remembered.
 
 **My clicker does not work.**
 Clickers act like a keyboard (usually {kbd}`PgDn`/{kbd}`PgUp`). Make sure an InkBeam window
