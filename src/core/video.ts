@@ -60,7 +60,18 @@ export interface VideoState {
   time: number;
   /** Date.now() when `time` was read (both windows share the clock). */
   at: number;
+  /** Playback speed (1 = normal). */
+  rate: number;
+  /** Volume, 0 to 1. */
+  volume: number;
+  /** Sound off: the PDF's mute option or the mute button. */
+  muted: boolean;
+  /** Enlarged to fill the whole slide. */
+  full: boolean;
 }
+
+/** Speeds offered in the control bar. */
+export const VIDEO_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 /** Why a video cannot be shown: file missing, format the engine cannot decode, or other. */
 export type VideoFailureKind = 'missing' | 'format' | 'other';
@@ -76,7 +87,7 @@ export class VideoLoadError extends Error {
 
 /** Position a synced video should have now. */
 export function expectedTime(s: VideoState, now = Date.now()): number {
-  return s.playing ? s.time + Math.max(0, now - s.at) / 1000 : s.time;
+  return s.playing ? s.time + (Math.max(0, now - s.at) / 1000) * (s.rate ?? 1) : s.time;
 }
 
 const VIDEO_TYPES: Record<string, string> = {

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **More video controls:** the control bar of a video in the presenter window has a
+  speed list (0.5× to 2×), a mute button, a volume slider and a **full slide** button
+  that enlarges the video to fill the slide (the whole screen on the projector);
+  {kbd}`Esc` puts it back. The audience window follows all of them.
+
 ## 0.5.1 - 2026-12-11
 
 - **New name:** the application, executable, installer, manual, settings namespace and

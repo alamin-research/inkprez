@@ -14,9 +14,18 @@ you.
 ## Play, pause and stop
 
 With the **pointer** tool ({kbd}`Esc`), **click the video** to play it and click again to
-pause it. In the presenter window a **control bar** at the bottom of the video has a
-play/pause button, the time, a seek bar and a stop button. The audience sees only the
-video.
+pause it. In the presenter window a **control bar** at the bottom of the video has:
+
+- a play/pause button, the time and a seek bar;
+- a **speed** list: 0.5×, 0.75×, 1×, 1.25×, 1.5× or 2×;
+- a **mute** button and a **volume** slider for the sound, which comes from the
+  audience window while presenting;
+- a **full slide** button: the video fills the whole slide, so on the projector it fills
+  the screen. Click it again or press {kbd}`Esc` to put the video back in its place; it
+  also goes back when the video stops or ends;
+- a stop button.
+
+The audience sees only the video and follows every one of these settings.
 
 The keys work with any tool:
 
@@ -24,6 +33,7 @@ The keys work with any tool:
 | --- | --- |
 | {kbd}`Alt+P` | Play / pause: the video you used last, otherwise the first video of the slide |
 | {kbd}`Alt+Q` | Stop all videos of the slide; the slide shows its picture again |
+| {kbd}`Esc` | A video filling the slide goes back to its place |
 | media keys | The Play/Pause and Stop keys of keyboards and presentation remotes |
 
 The same commands are in the **View** menu: **Play Video** (or **Pause Video**) and

@@ -5,7 +5,7 @@ import { resolveVideoUrl, type MediaIndex } from '../pdf/media.ts';
 import type { Platform } from '../platform/platform.ts';
 import { toast } from '../ui/dialogs.ts';
 import type { SlideView } from '../ui/slide-view.ts';
-import { VideoLayer, type VideoFailure } from '../ui/video-layer.ts';
+import { VideoLayer, type VideoCommand, type VideoFailure } from '../ui/video-layer.ts';
 
 export interface VideoHost {
   readonly platform: Platform;
@@ -59,7 +59,7 @@ export class PresenterVideos {
       resolve: (spec) => resolveVideoUrl(host.platform, host.pdfPath(), host.media(), spec),
       onChange: () => this.queueBroadcast(),
       onError: (spec, failure) => this.report(spec, failure),
-      onCommand: (id, op, time) => this.command(id, op, time),
+      onCommand: (id, op, value) => this.command(id, op, value),
     });
     if ('mediaSession' in navigator) {
       // Media keys reach the window whose video makes sound; route them through the controller.
@@ -143,13 +143,13 @@ export class PresenterVideos {
 
   // ---- commands ---------------------------------------------------------------------------
 
-  command(id: string, op: VideoOp | 'seek', time?: number): void {
+  command(id: string, op: VideoCommand, value?: number): void {
     if (!this.layer.has(id)) return;
     this.lastUsed = id;
     const failure = this.layer.failure(id);
     if (failure) {
       const spec = this.specs.find((s) => s.id === id);
-      if (spec && op !== 'stop' && op !== 'pause') this.report(spec, failure, true);
+      if (spec && (op === 'toggle' || op === 'play' || op === 'resume' || op === 'full')) this.report(spec, failure, true);
       return;
     }
     switch (op) {
@@ -169,7 +169,19 @@ export class PresenterVideos {
         this.layer.stop(id);
         break;
       case 'seek':
-        this.layer.seek(id, time ?? 0);
+        this.layer.seek(id, value ?? 0);
+        break;
+      case 'rate':
+        this.layer.setRate(id, value ?? 1);
+        break;
+      case 'volume':
+        this.layer.setVolume(id, value ?? 1);
+        break;
+      case 'mute':
+        this.layer.toggleMute(id);
+        break;
+      case 'full':
+        this.layer.toggleFull(id);
         break;
     }
   }
@@ -192,6 +204,11 @@ export class PresenterVideos {
     if (!this.specs.length) return false;
     for (const s of this.specs) this.layer.stop(s.id);
     return true;
+  }
+
+  /** Esc: a video filling the slide goes back to its place. */
+  exitFull(): boolean {
+    return this.layer.exitFull();
   }
 
   pauseAll(): void {

@@ -30,7 +30,7 @@ const videos = (page, view) =>
     (sel) =>
       [...document.querySelectorAll(`${sel} .video-box`)].map((box) => {
         const v = box.querySelector('video');
-        return { shown: !box.hidden, paused: v.paused, time: v.currentTime, muted: v.muted, ready: v.readyState, src: v.src, error: v.error?.code ?? 0, popup: box.classList.contains('popup') };
+        return { shown: !box.hidden, paused: v.paused, time: v.currentTime, muted: v.muted, ready: v.readyState, src: v.src, error: v.error?.code ?? 0, popup: box.classList.contains('popup'), full: box.classList.contains('full'), rate: v.playbackRate, volume: v.volume, w: box.offsetWidth };
       }),
     view,
   );
@@ -62,9 +62,9 @@ const clickVideo = async (page) => {
   await page.mouse.click(c.x, c.y);
 };
 
+/** Type the slide number: it jumps once no longer number fits the deck (or after a short pause). */
 async function gotoPage(page, n) {
   await page.keyboard.type(String(n));
-  await page.keyboard.press('Enter');
   await page.waitForFunction((k) => window.inkprez.index === k - 1, n);
 }
 
@@ -129,6 +129,41 @@ try {
   av = await waitVideo(audience, A, (x) => x.paused, 'paused after seeking');
   [pv] = await videos(page, P);
   assert.ok(Math.abs(pv.time - av.time) < 0.1 && pv.time < 2, `seeked to a quarter: ${pv.time} / ${av.time}`);
+
+  step('speed, volume, mute and full slide follow on the audience screen');
+  await page.locator(`${P} .vb-rate`).selectOption('2');
+  await page.keyboard.press('Alt+p');
+  av = await waitVideo(audience, A, (x) => x.rate === 2 && !x.paused, 'audience at double speed');
+  assert.equal((await videos(page, P))[0].rate, 2);
+  await pause(1000);
+  [pv] = await videos(page, P);
+  [av] = await videos(audience, A);
+  assert.ok(Math.abs(pv.time - av.time) < 0.6, `in step at 2x: ${pv.time} / ${av.time}`);
+  await page.locator(`${P} .vb-volume`).evaluate((el) => {
+    el.value = '40';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await waitVideo(audience, A, (x) => Math.abs(x.volume - 0.4) < 0.01, 'audience volume 40 %');
+  await page.locator(`${P} .vb-mute`).click();
+  await waitVideo(audience, A, (x) => x.muted, 'audience muted');
+  assert.equal((await videos(page, P))[0].muted, true, 'presenter stays muted');
+  await page.locator(`${P} .vb-mute`).click();
+  await waitVideo(audience, A, (x) => !x.muted && Math.abs(x.volume - 0.4) < 0.01, 'sound back at 40 %');
+  const placedW = (await videos(audience, A))[0].w;
+  await page.locator(`${P} .vb-full`).click();
+  await waitVideo(page, P, (x) => x.full, 'presenter: video fills the slide');
+  av = await waitVideo(audience, A, (x) => x.full && x.w > placedW * 1.3, 'audience: video fills the slide');
+  const slideW = await audience.evaluate((s) => document.querySelector(`${s} .sv-live`).getBoundingClientRect().width, A);
+  assert.ok(Math.abs(av.w - slideW) < 3, `full slide width: ${av.w} / ${slideW}`);
+  await shot(page, '01b-presenter-full');
+  await shot(audience, '02b-audience-full');
+  await page.keyboard.press('Escape');
+  await waitVideo(audience, A, (x) => !x.full && Math.abs(x.w - placedW) < 2, 'Esc: back to its place');
+  await page.locator(`${P} .vb-rate`).selectOption('1');
+  await waitVideo(audience, A, (x) => x.rate === 1, 'audience back to normal speed');
+  await page.keyboard.press('Alt+p');
+  await waitVideo(audience, A, (x) => x.paused, 'paused');
 
   step('black screen pauses the video; it does not start again by itself');
   await page.keyboard.press('Alt+p');
@@ -252,7 +287,7 @@ try {
   await clickVideo(page);
   pv = await waitVideo(page, P, (x) => !x.paused && x.shown, 'pop-up plays');
   assert.ok(pv.popup && pv.time >= 0.95, `pop-up from second 1 (${pv.time})`);
-  assert.equal(await audience.locator(`${A} .video-backdrop`).isVisible(), true, 'audience: slide dimmed behind the player');
+  await audience.locator(`${A} .video-backdrop`).waitFor({ state: 'visible', timeout: 3000 }); // audience: slide dimmed behind the player
   await shot(audience, '04-audience-popup');
   pv = await waitVideo(page, P, (x) => x.paused && !x.shown, 'closes after second 3', 6000);
   assert.ok(pv.time >= 2.9 && pv.time < 3.4, `stopped at ${pv.time}`);

@@ -1,6 +1,6 @@
 import type { Rect } from '../core/types.ts';
 import { clamp, formatDuration } from '../core/util.ts';
-import { VideoLoadError, expectedTime, popupRect, type VideoFailureKind, type VideoOp, type VideoSpec, type VideoState } from '../core/video.ts';
+import { VIDEO_RATES, VideoLoadError, expectedTime, popupRect, type VideoFailureKind, type VideoOp, type VideoSpec, type VideoState } from '../core/video.ts';
 import { h } from './dom.ts';
 import { icons } from './icons.ts';
 import type { MediaFrame, SlideView } from './slide-view.ts';
@@ -10,8 +10,11 @@ export interface VideoFailure {
   message: string;
 }
 
+/** What a control bar asks for: a playback op, or a new position, speed or volume (`value`), mute or full slide. */
+export type VideoCommand = VideoOp | 'seek' | 'rate' | 'volume' | 'mute' | 'full';
+
 export interface VideoLayerHost {
-  /** Presenter: show play/pause/seek/stop controls on each video. */
+  /** Presenter: show the control bar (play/pause, seek, speed, sound, full slide, stop) on each video. */
   controls: boolean;
   /** URL the video element loads (rejects with a VideoLoadError or a message). */
   resolve(spec: VideoSpec): Promise<string>;
@@ -21,8 +24,8 @@ export interface VideoLayerHost {
   onError?(spec: VideoSpec, failure: VideoFailure): void;
   /** play() was refused with sound (autoplay policy): the video plays muted instead. */
   onBlocked?(spec: VideoSpec): void;
-  /** A control button or the seek bar was used (presenter). */
-  onCommand?(id: string, op: VideoOp | 'seek', time?: number): void;
+  /** A control of the bar was used (presenter). */
+  onCommand?(id: string, op: VideoCommand, value?: number): void;
 }
 
 /** Leeway (s) before a following video is moved to the leader's position. */
@@ -37,7 +40,20 @@ class Entry {
   readonly playBtn: HTMLButtonElement | null;
   readonly seek: HTMLInputElement | null;
   readonly time: HTMLSpanElement | null;
+  readonly rateSel: HTMLSelectElement | null;
+  readonly muteBtn: HTMLButtonElement | null;
+  readonly volume: HTMLInputElement | null;
+  readonly fullBtn: HTMLButtonElement | null;
   shown = false;
+  rate = 1;
+  /** 0 to 1. */
+  level = 1;
+  /** Sound off by choice (starts as the PDF's mute option). */
+  userMuted: boolean;
+  /** Enlarged to fill the slide. */
+  full = false;
+  /** Sound was refused (autoplay policy): stays muted until the next start. */
+  blocked = false;
   /** Reached its end (not looping): the next play starts over. */
   finished = false;
   failure: VideoFailure | null = null;
@@ -49,6 +65,7 @@ class Entry {
 
   constructor(spec: VideoSpec, controls: boolean) {
     this.spec = spec;
+    this.userMuted = spec.mute;
     this.el = h('video', { class: 'video-el', preload: 'auto', playsInline: true, disablePictureInPicture: true, disableRemotePlayback: true });
     this.el.controls = false;
     this.box = h('div', { class: 'video-box', hidden: true }, this.el);
@@ -57,10 +74,18 @@ class Entry {
       this.playBtn = h('button', { class: 'vb-btn vb-play', tabindex: '-1', onpointerdown: keep });
       this.time = h('span', { class: 'vb-time' });
       this.seek = h('input', { class: 'vb-seek', type: 'range', min: '0', max: '1000', step: '1', value: '0', tabindex: '-1' });
+      this.rateSel = h(
+        'select',
+        { class: 'vb-rate', tabindex: '-1', title: 'Playback speed' },
+        ...VIDEO_RATES.map((r) => h('option', { value: String(r) }, `${r}×`)),
+      );
+      this.muteBtn = h('button', { class: 'vb-btn vb-mute', tabindex: '-1', onpointerdown: keep });
+      this.volume = h('input', { class: 'vb-volume', type: 'range', min: '0', max: '100', step: '1', value: '100', tabindex: '-1', title: 'Volume' });
+      this.fullBtn = h('button', { class: 'vb-btn vb-full', tabindex: '-1', onpointerdown: keep });
       const stop = h('button', { class: 'vb-btn vb-stop', tabindex: '-1', title: 'Stop (Alt+Q)', html: icons.stop, onpointerdown: keep });
-      this.bar = h('div', { class: 'video-bar' }, this.playBtn, this.time, this.seek, stop);
+      this.bar = h('div', { class: 'video-bar' }, this.playBtn, this.time, this.seek, this.rateSel, this.muteBtn, this.volume, this.fullBtn, stop);
     } else {
-      this.bar = this.playBtn = this.seek = this.time = null;
+      this.bar = this.playBtn = this.seek = this.time = this.rateSel = this.muteBtn = this.volume = this.fullBtn = null;
     }
   }
 
@@ -176,6 +201,7 @@ export class VideoLayer {
     e.pendingPlay = false;
     e.el.pause();
     e.finished = false;
+    e.full = false;
     this.moveTo(e, e.spec.start);
     this.setShown(e, false);
     this.updateBar(e);
@@ -191,15 +217,80 @@ export class VideoLayer {
     this.setShown(e, true);
   }
 
+  setRate(id: string, rate: number): void {
+    const e = this.entries.get(id);
+    if (!e || !(rate > 0)) return;
+    this.applyRate(e, rate);
+    this.changed(e);
+  }
+
+  /** Volume 0 to 1; raising it turns the sound back on. */
+  setVolume(id: string, level: number): void {
+    const e = this.entries.get(id);
+    if (!e) return;
+    e.level = clamp(level, 0, 1);
+    e.el.volume = e.level;
+    if (e.level > 0) e.userMuted = false;
+    this.applyMute(e);
+    this.changed(e);
+  }
+
+  toggleMute(id: string): void {
+    const e = this.entries.get(id);
+    if (!e) return;
+    e.userMuted = !e.userMuted;
+    if (!e.userMuted && e.level === 0) {
+      e.level = 1;
+      e.el.volume = 1;
+    }
+    this.applyMute(e);
+    this.changed(e);
+  }
+
+  /** Enlarge the video to fill the slide, or back to its place. */
+  toggleFull(id: string): void {
+    const e = this.entries.get(id);
+    if (e) this.setFull(e, !e.full);
+  }
+
+  /** Esc: videos filling the slide go back to their place; false if there were none. */
+  exitFull(): boolean {
+    let any = false;
+    for (const e of this.entries.values()) {
+      if (!e.full) continue;
+      any = true;
+      this.setFull(e, false);
+    }
+    return any;
+  }
+
+  private setFull(e: Entry, full: boolean): void {
+    if (e.full === full) return;
+    e.full = full;
+    if (full) this.setShown(e, true);
+    this.layout();
+    this.changed(e);
+  }
+
   /** Presenter: silent while the audience window plays the sound. */
   setMuted(muted: boolean): void {
     this.muted = muted;
-    for (const e of this.entries.values()) e.el.muted = muted || e.spec.mute;
+    for (const e of this.entries.values()) this.applyMute(e);
   }
 
   states(): VideoState[] {
     const at = Date.now();
-    return [...this.entries.values()].map((e) => ({ id: e.spec.id, shown: e.shown, playing: e.playing, time: e.el.currentTime, at }));
+    return [...this.entries.values()].map((e) => ({
+      id: e.spec.id,
+      shown: e.shown,
+      playing: e.playing,
+      time: e.el.currentTime,
+      at,
+      rate: e.rate,
+      volume: e.level,
+      muted: e.userMuted,
+      full: e.full,
+    }));
   }
 
   // ---- following (audience) -----------------------------------------------------------
@@ -208,13 +299,25 @@ export class VideoLayer {
   applyStates(states: VideoState[]): void {
     this.followed = states;
     const byId = new Map(states.map((s) => [s.id, s]));
+    let relayout = false;
     for (const e of this.entries.values()) {
       const s = byId.get(e.spec.id);
       if (!s) {
         if (!e.el.paused) e.el.pause();
+        if (e.full) relayout = true;
+        e.full = false;
         this.setShown(e, false);
         continue;
       }
+      if (e.full !== !!s.full) {
+        e.full = !!s.full;
+        relayout = true;
+      }
+      this.applyRate(e, s.rate ?? 1);
+      e.level = clamp(s.volume ?? 1, 0, 1);
+      e.el.volume = e.level;
+      e.userMuted = s.muted ?? e.spec.mute;
+      this.applyMute(e);
       this.setShown(e, s.shown);
       const duration = Number.isFinite(e.el.duration) ? e.el.duration : Infinity;
       const target = clamp(expectedTime(s), 0, duration);
@@ -223,6 +326,7 @@ export class VideoLayer {
       if (playing && e.el.paused && !e.failure) this.playElement(e);
       else if (!playing) this.pauseEntry(e);
     }
+    if (relayout) this.layout();
   }
 
   /** Audience: black or white screen hides the slide, so its videos pause. */
@@ -240,7 +344,9 @@ export class VideoLayer {
     const e = this.entries.get(id);
     if (!e) return null;
     const region = this.view.region;
-    return e.spec.popup && e.shown && region ? popupRect(region) : e.spec.rect;
+    if (!e.shown || !region) return e.spec.rect;
+    if (e.full) return region;
+    return e.spec.popup ? popupRect(region) : e.spec.rect;
   }
 
   /** Visible video frames, for the magnifier and blur pointers. */
@@ -248,7 +354,7 @@ export class VideoLayer {
     const out: MediaFrame[] = [];
     for (const e of this.entries.values()) {
       if (!e.shown || e.spec.audio || e.el.readyState < 2) continue;
-      out.push({ el: e.el, rect: this.displayRect(e.spec.id)!, backdrop: e.spec.popup });
+      out.push({ el: e.el, rect: this.displayRect(e.spec.id)!, backdrop: e.spec.popup || e.full });
     }
     return out;
   }
@@ -261,7 +367,8 @@ export class VideoLayer {
       if (!r || !region) continue;
       const css = this.view.pageRectToCss(r);
       Object.assign(e.box.style, { left: `${css.left}px`, top: `${css.top}px`, width: `${css.width}px`, height: `${css.height}px` });
-      if (e.spec.popup && e.shown) popup = true;
+      if ((e.spec.popup || e.full) && e.shown) popup = true;
+      e.box.classList.toggle('full', e.full && e.shown);
       if (e.bar) this.placeBar(e, r);
     }
     this.backdrop.hidden = !popup;
@@ -273,8 +380,8 @@ export class VideoLayer {
     // A pop-up video only gets its bar while it is open (the PDF just has a small link).
     bar.hidden = e.spec.popup && !e.shown;
     const css = this.view.pageRectToCss(r);
-    const width = Math.max(css.width, 170);
-    const left = css.left + (css.width - width) / 2;
+    const width = Math.max(css.width, 340);
+    const left = Math.max(0, css.left + (css.width - width) / 2);
     const top = e.spec.audio ? css.top : css.top + css.height - 30;
     Object.assign(bar.style, { left: `${left}px`, top: `${Math.max(0, top)}px`, width: `${width}px` });
   }
@@ -284,7 +391,7 @@ export class VideoLayer {
     const out: Rect[] = [];
     for (const e of this.entries.values()) {
       if (!e.shown || e.spec.audio) continue;
-      if (e.spec.popup && this.view.region) return [this.view.region];
+      if ((e.spec.popup || e.full) && this.view.region) return [this.view.region];
       out.push(this.displayRect(e.spec.id)!);
     }
     return out;
@@ -296,7 +403,7 @@ export class VideoLayer {
     const e = new Entry(spec, this.host.controls);
     this.entries.set(spec.id, e);
     e.box.classList.toggle('popup', spec.popup);
-    e.el.muted = this.muted || spec.mute;
+    this.applyMute(e);
     e.el.loop = spec.loop && spec.start === 0 && spec.end === null;
     this.view.media.append(e.box);
     if (e.bar) {
@@ -308,6 +415,21 @@ export class VideoLayer {
         });
       button(e.playBtn!, 'toggle');
       button(e.bar.querySelector<HTMLButtonElement>('.vb-stop')!, 'stop');
+      const command = (el: HTMLButtonElement, op: 'mute' | 'full') =>
+        el.addEventListener('click', () => {
+          el.blur();
+          this.host.onCommand?.(spec.id, op);
+        });
+      command(e.muteBtn!, 'mute');
+      command(e.fullBtn!, 'full');
+      const rate = e.rateSel!;
+      rate.addEventListener('change', () => {
+        this.host.onCommand?.(spec.id, 'rate', Number(rate.value));
+        rate.blur(); // the keys go back to the slides
+      });
+      const volume = e.volume!;
+      volume.addEventListener('input', () => this.host.onCommand?.(spec.id, 'volume', Number(volume.value) / 100));
+      volume.addEventListener('change', () => volume.blur());
       const seek = e.seek!;
       seek.addEventListener('input', () => {
         e.seeking = true;
@@ -333,6 +455,7 @@ export class VideoLayer {
     el.addEventListener('play', changed);
     el.addEventListener('pause', changed);
     el.addEventListener('seeked', changed);
+    el.addEventListener('ratechange', changed);
     el.addEventListener('timeupdate', () => {
       this.checkEnd(e);
       this.updateBar(e);
@@ -399,7 +522,26 @@ export class VideoLayer {
 
   private finish(e: Entry): void {
     e.finished = true;
+    const wasFull = e.full;
+    e.full = false;
     if (e.spec.popup) this.setShown(e, false);
+    else if (wasFull) this.layout();
+  }
+
+  private applyRate(e: Entry, rate: number): void {
+    e.rate = rate;
+    // Loading a file resets playbackRate to defaultPlaybackRate, so set both.
+    e.el.defaultPlaybackRate = rate;
+    e.el.playbackRate = rate;
+  }
+
+  private applyMute(e: Entry): void {
+    e.el.muted = this.muted || e.userMuted || e.blocked;
+  }
+
+  private changed(e: Entry): void {
+    this.updateBar(e);
+    this.host.onChange?.();
   }
 
   private moveTo(e: Entry, t: number): void {
@@ -415,7 +557,8 @@ export class VideoLayer {
   }
 
   private playElement(e: Entry): void {
-    e.el.muted = this.muted || e.spec.mute;
+    e.blocked = false;
+    this.applyMute(e);
     if (!e.src) {
       e.pendingPlay = true; // starts as soon as the file is found
       this.updateBar(e);
@@ -424,7 +567,8 @@ export class VideoLayer {
     e.el.play().catch((err: unknown) => {
       const name = err instanceof DOMException ? err.name : '';
       if (name === 'NotAllowedError' && !e.el.muted) {
-        e.el.muted = true;
+        e.blocked = true;
+        this.applyMute(e);
         this.host.onBlocked?.(e.spec);
         void e.el.play().catch(() => {});
       }
@@ -460,6 +604,13 @@ export class VideoLayer {
     const pos = clamp(e.el.currentTime - r.from, 0, span || 0);
     e.time!.textContent = span > 0 ? `${formatDuration(pos * 1000)} / ${formatDuration(span * 1000)}` : formatDuration(pos * 1000);
     if (!e.seeking) e.seek!.value = String(span > 0 ? Math.round((pos / span) * 1000) : 0);
+    if (document.activeElement !== e.rateSel) e.rateSel!.value = String(e.rate);
+    const silent = e.userMuted || e.level === 0;
+    e.muteBtn!.innerHTML = silent ? icons.muted : icons.volume;
+    e.muteBtn!.title = silent ? 'Sound on' : 'Mute';
+    if (document.activeElement !== e.volume) e.volume!.value = String(Math.round((e.userMuted ? 0 : e.level) * 100));
+    e.fullBtn!.innerHTML = e.full ? icons.shrink : icons.expand;
+    e.fullBtn!.title = e.full ? 'Back to its place on the slide (Esc)' : 'Fill the slide (full screen on the projector)';
     e.bar.classList.toggle('playing', playing);
   }
 }

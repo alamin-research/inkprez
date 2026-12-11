@@ -27,7 +27,7 @@ The shortcuts dialog ({kbd}`F1`).
 | {kbd}`F9` / {kbd}`Shift+F9` | Start-pause / reset the timer |
 | {kbd}`F11` | Full screen presenter window (in the audience window: toggle its full screen) |
 | mouse wheel | Next / previous slide (over the current or next slide) |
-| {kbd}`Esc` | Pointer tool; pressed again: end black/white screen, then unfreeze, then end the presentation |
+| {kbd}`Esc` | A video filling the slide goes back to its place; otherwise the pointer tool; pressed again: end black/white screen, then unfreeze, then end the presentation |
 
 Keys pressed in the audience window (for example by a clicker) act as if pressed in the
 presenter window.

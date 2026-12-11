@@ -365,6 +365,10 @@ svg {
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.55);
 }
 
+.video-box.full {
+  box-shadow: none;
+}
+
 .video-el {
   display: block;
   width: 100%;
@@ -411,6 +415,10 @@ svg {
 }
 
 .video-bar.failed .vb-seek,
+.video-bar.failed .vb-rate,
+.video-bar.failed .vb-mute,
+.video-bar.failed .vb-volume,
+.video-bar.failed .vb-full,
 .video-bar.failed .vb-stop {
   display: none;
 }
@@ -447,6 +455,32 @@ svg {
 .vb-seek {
   flex: 1 1 auto;
   min-width: 24px;
+  height: 4px;
+  margin: 0;
+  accent-color: #7d97ff;
+  cursor: pointer;
+}
+
+.vb-rate {
+  flex: none;
+  height: 20px;
+  padding: 0 2px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.vb-rate option {
+  background: #1c1f26;
+  color: #fff;
+}
+
+.vb-volume {
+  flex: none;
+  width: 52px;
   height: 4px;
   margin: 0;
   accent-color: #7d97ff;

@@ -63,8 +63,11 @@ await test('helpers', () => {
   assert.equal(videoId('file:clip.mp4', { x: 10.2, y: 20.6, w: 100.4, h: 50.5 }), 'file:clip.mp4@10,21,100,51');
   const r = popupRect({ x: 0, y: 0, w: 100, h: 50 });
   assert.ok(Math.abs(r.x - 7) < 1e-9 && Math.abs(r.w - 86) < 1e-9 && Math.abs(r.y - 3.5) < 1e-9);
-  assert.equal(expectedTime({ id: 'a', shown: true, playing: true, time: 2, at: 1000 }, 3500), 4.5);
-  assert.equal(expectedTime({ id: 'a', shown: true, playing: false, time: 2, at: 1000 }, 3500), 2);
+  const st = { id: 'a', shown: true, playing: true, time: 2, at: 1000, rate: 1, volume: 1, muted: false, full: false };
+  assert.equal(expectedTime(st, 3500), 4.5);
+  assert.equal(expectedTime({ ...st, playing: false }, 3500), 2);
+  assert.equal(expectedTime({ ...st, rate: 2 }, 3500), 7, 'double speed: twice as far');
+  assert.equal(expectedTime({ ...st, rate: 0.5 }, 3500), 3.25);
 });
 
 // ---- the demo deck ------------------------------------------------------------------------

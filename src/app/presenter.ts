@@ -1934,6 +1934,8 @@ export class PresenterApp {
           clearTimeout(this.jumpTimer);
           this.jumpBuffer = '';
           this.updateStatus();
+        } else if (this.videos.exitFull()) {
+          /* a video filled the slide: back to its place */
         } else if (this.s.tool !== 'pointer') this.setTool('pointer');
         else if (this.screen !== 'normal') this.setScreen('normal');
         else if (this.frozen) this.toggleFreeze();
