@@ -14,7 +14,9 @@ export type ToolId =
   | 'ellipse'
   | 'text'
   | 'select'
-  | 'laser';
+  | 'laser'
+  | 'magnifier'
+  | 'blur';
 
 export type ShapeKind = 'line' | 'arrow' | 'rect' | 'ellipse';
 
@@ -86,3 +88,21 @@ export interface OwnedItem {
 }
 
 export type ScreenMode = 'normal' | 'black' | 'white';
+
+/** Presentation pointers: a laser dot, a magnifying lens, or a spotlight that blurs the rest. */
+export type PointerMode = 'laser' | 'magnifier' | 'blur';
+
+/** A pointer as shown on both screens. Position and sizes are in page units. */
+export interface PointerState {
+  mode: PointerMode;
+  x: number;
+  y: number;
+  /** Laser colour. */
+  color: string;
+  /** Diameter of the laser dot, the lens, or the area left sharp by the blur pointer. */
+  size: number;
+  /** Magnification of the lens. */
+  zoom: number;
+  /** Blur radius outside the sharp area. */
+  blur: number;
+}

@@ -34,11 +34,16 @@ function sameRect(a: Rect, b: Rect): boolean {
  * a live canvas on top (in-progress strokes, laser, selection) and a DOM overlay.
  */
 export class SlideView {
+  /** Largest bitmap rendered for the magnifier (pixels; 16 MP = 64 MB). */
+  static maxHiresPixels = 16e6;
+
   readonly el: HTMLDivElement;
   readonly base: HTMLCanvasElement;
   readonly live: HTMLCanvasElement;
   readonly overlay: HTMLDivElement;
   onLayout: (() => void) | null = null;
+  /** Called after the base layer (slide + committed ink) was redrawn. */
+  onBaseDrawn: (() => void) | null = null;
 
   private doc: PdfDoc | null = null;
   private content: SlideContent | null = null;
@@ -55,13 +60,20 @@ export class SlideView {
   private readonly padding: number;
   private readonly priority: number;
   private readonly holdPrevious: number;
+  // magnifier / blur pointer helpers
+  private baseVersion = 0;
+  private hiresKey = '';
+  private hiresBitmap: HTMLCanvasElement | null = null;
+  private hiresHandle: RenderHandle | null = null;
+  private blurCache: { key: string; canvas: HTMLCanvasElement } | null = null;
 
   constructor(opts: SlideViewOptions = {}) {
     this.padding = opts.padding ?? 0;
     this.priority = opts.priority ?? 5;
     this.holdPrevious = opts.holdPrevious ?? 140;
-    this.base = h('canvas', { class: 'sv-base' });
-    this.live = h('canvas', { class: 'sv-live' });
+    // Zero-sized until the first layout (a new canvas would otherwise claim to be 300x150).
+    this.base = h('canvas', { class: 'sv-base', width: 0, height: 0 });
+    this.live = h('canvas', { class: 'sv-live', width: 0, height: 0 });
     this.overlay = h('div', { class: 'sv-overlay' });
     this.el = h('div', { class: 'slide-view ' + (opts.className ?? '') }, this.base, this.live, this.overlay);
     new ResizeObserver(() => this.layout()).observe(this.el);
@@ -69,6 +81,11 @@ export class SlideView {
 
   get hasContent(): boolean {
     return this.content !== null;
+  }
+
+  /** What the view shows now. */
+  get current(): SlideContent | null {
+    return this.content;
   }
 
   get region(): Rect | null {
@@ -81,6 +98,7 @@ export class SlideView {
   }
 
   setDoc(doc: PdfDoc | null): void {
+    this.dropPointerCaches();
     this.doc = doc;
     this.bitmap = null;
     this.bitmapKey = '';
@@ -96,6 +114,7 @@ export class SlideView {
       if (prev.items !== content.items) this.drawBase();
       return;
     }
+    this.dropPointerCaches();
     const regionChanged = !prev || !content || !sameRect(prev.region, content.region);
     if (regionChanged) this.layout(true);
     else this.refresh();
@@ -246,6 +265,69 @@ export class SlideView {
     ctx.setTransform(s, 0, 0, s, -c.region.x * s, -c.region.y * s);
     if (c.source.kind === 'blank') drawPattern(ctx, c.source.pattern, c.source.width, c.source.height);
     drawItems(ctx, c.items);
+    this.baseVersion++;
+    this.onBaseDrawn?.();
+  }
+
+  // ---- magnifier & blur pointer -------------------------------------------------------
+
+  /**
+   * A sharper rendering of the current PDF page for the magnifier, about `factor` times the
+   * on-screen resolution. Returns null while it renders (onReady fires when it is done) or
+   * when the on-screen bitmap is already sharp enough.
+   */
+  hires(factor: number, onReady: () => void): HTMLCanvasElement | null {
+    const c = this.content;
+    if (!c || c.source.kind !== 'pdf' || !this.doc || !this.base.width) return null;
+    const f = Math.min(factor, Math.sqrt(SlideView.maxHiresPixels / (this.base.width * this.base.height)));
+    if (f < 1.2) return null;
+    const width = Math.round(this.base.width * f);
+    const height = Math.round(this.base.height * f);
+    const g = c.region;
+    const key = `${c.source.page}|${g.x},${g.y},${g.w},${g.h}|${width}x${height}`;
+    if (this.hiresKey === key) return this.hiresBitmap;
+    this.dropHires();
+    this.hiresKey = key;
+    const handle = this.doc.render({ page: c.source.page, region: g, width, height, priority: this.priority - 1, cache: false });
+    this.hiresHandle = handle;
+    void handle.promise.then((canvas) => {
+      if (!canvas || this.hiresKey !== key) return;
+      this.hiresBitmap = canvas;
+      onReady();
+    });
+    return null;
+  }
+
+  /** The base layer blurred by `radius` device pixels (cached until the base changes). */
+  blurred(radius: number): HTMLCanvasElement | null {
+    if (!this.base.width || !this.content) return null;
+    const key = `${this.baseVersion}|${this.base.width}x${this.base.height}|${radius.toFixed(1)}`;
+    if (this.blurCache?.key === key) return this.blurCache.canvas;
+    const canvas = this.blurCache?.canvas ?? document.createElement('canvas');
+    canvas.width = this.base.width;
+    canvas.height = this.base.height;
+    const ctx = canvas.getContext('2d')!;
+    // The sharp copy underneath keeps the edges from fading out where the blur samples outside.
+    ctx.drawImage(this.base, 0, 0);
+    ctx.filter = `blur(${radius}px)`;
+    ctx.drawImage(this.base, 0, 0);
+    ctx.filter = 'none';
+    this.blurCache = { key, canvas };
+    return canvas;
+  }
+
+  private dropHires(): void {
+    this.hiresHandle?.cancel();
+    this.hiresHandle = null;
+    if (this.hiresBitmap) this.hiresBitmap.width = this.hiresBitmap.height = 0;
+    this.hiresBitmap = null;
+    this.hiresKey = '';
+  }
+
+  private dropPointerCaches(): void {
+    this.dropHires();
+    if (this.blurCache) this.blurCache.canvas.width = this.blurCache.canvas.height = 0;
+    this.blurCache = null;
   }
 
   /** Clear the live layer and return its context with the page transform applied. */

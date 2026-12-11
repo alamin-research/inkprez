@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "InkBeam",
   "mainBinaryName": "InkBeam",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "app.inkbeam.presenter",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -21,8 +21,10 @@
         "minHeight": 560,
         "center": true,
         "maximized": true,
-        "backgroundColor": "#14161b",
-        "dragDropEnabled": true
+        "backgroundColor": "#f3f4f7",
+        "dragDropEnabled": true,
+        "decorations": false,
+        "shadow": true
       }
     ],
     "security": {
@@ -31,17 +33,27 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "publisher": "InkBeam",
     "copyright": "InkBeam contributors",
     "category": "Productivity",
     "shortDescription": "Dual-screen Beamer PDF presenter with live annotations",
     "longDescription": "InkBeam presents LaTeX Beamer PDFs with a presenter view and an audience view, lets you draw, highlight and type on the slides while presenting, keeps the annotations slide by slide in a separate file and writes them into a new PDF on demand.",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "installerIcon": "icons/icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "icons/nsis-header.bmp",
+        "sidebarImage": "icons/nsis-sidebar.bmp"
       }
     }
   }

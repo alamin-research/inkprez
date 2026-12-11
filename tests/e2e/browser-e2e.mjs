@@ -13,6 +13,8 @@ mkdirSync(outDir, { recursive: true });
 const problems = [];
 const watch = (page, name) => {
   page.on('console', (m) => {
+    // The test's own pixel checks (waitRendered) read canvases back; the app never does.
+    if (/willReadFrequently/.test(m.text())) return;
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`[${name} ${m.type()}] ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`[${name} pageerror] ${e.message}`));
@@ -38,7 +40,7 @@ async function waitRendered(page, selector = '.slide-view.current .sv-base') {
       const ctx = c.getContext('2d');
       const d = ctx.getImageData(0, 0, c.width, c.height).data;
       let inked = 0;
-      for (let i = 0; i < d.length; i += 4 * 97) if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245) inked++;
+      for (let i = 0; i < d.length; i += 4 * 97) if (d[i + 3] > 0 && (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245)) inked++; // opaque, not white
       return inked > 20;
     },
     selector,

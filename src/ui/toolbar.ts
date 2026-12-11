@@ -1,7 +1,9 @@
 import type { ScreenMode, ToolId } from '../core/types.ts';
+import { isPointerTool } from '../ink/tools.ts';
+import { sliderField, type SliderField } from './controls.ts';
 import { h } from './dom.ts';
 import { icons, type IconName } from './icons.ts';
-import { SIZE_PRESETS, styleKeyFor, type Settings, type StyleKey } from './settings.ts';
+import { LASER_SIZES, POINTER_LIMITS, SIZE_PRESETS, ZOOM_STEPS, styleKeyFor, type NumericPointerKey, type PointerSettings, type Settings, type StyleKey } from './settings.ts';
 
 export interface ToolbarState {
   hasDoc: boolean;
@@ -20,6 +22,8 @@ export interface ToolbarHost {
   setTool(t: ToolId): void;
   setColor(c: string): void;
   setSize(f: number): void;
+  setPointer<K extends keyof PointerSettings>(key: K, value: PointerSettings[K]): void;
+  openPointerSettings(): void;
   toggleFill(): void;
   setEraserMode(m: 'stroke' | 'partial'): void;
   undo(): void;
@@ -43,7 +47,9 @@ const TOOLS: { id: ToolId; icon: IconName; title: string }[] = [
   { id: 'arrow', icon: 'arrow', title: 'Arrow (A)' },
   { id: 'rect', icon: 'rect', title: 'Rectangle (R) — Shift for square' },
   { id: 'ellipse', icon: 'ellipse', title: 'Ellipse (O) — Shift for circle' },
-  { id: 'laser', icon: 'laser', title: 'Laser pointer (K)' },
+  { id: 'laser', icon: 'laser', title: 'Laser pointer (K) — Ctrl+wheel changes the size' },
+  { id: 'magnifier', icon: 'magnifier', title: 'Magnifier (M) — Ctrl+wheel: lens size, Shift+wheel: zoom' },
+  { id: 'blur', icon: 'blur', title: 'Blur pointer (S) — blurs all but the area around the pointer. Ctrl+wheel: area, Shift+wheel: blur' },
 ];
 
 function iconButton(icon: IconName, title: string, onclick: () => void, cls = ''): HTMLButtonElement {
@@ -52,14 +58,21 @@ function iconButton(icon: IconName, title: string, onclick: () => void, cls = ''
   return b;
 }
 
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+
 export class Toolbar {
   readonly el: HTMLElement;
   private host: ToolbarHost;
   private toolButtons = new Map<ToolId, HTMLButtonElement>();
   private swatches: HTMLButtonElement[] = [];
   private colorInput: HTMLInputElement;
+  private palette: HTMLElement;
   private sizeGroup: HTMLElement;
   private optionGroup: HTMLElement;
+  /** Which option controls are built; they are rebuilt only when this changes (so a slider drag survives sync()). */
+  private optionsKey = '';
+  private fields = new Map<NumericPointerKey, SliderField>();
+  private zoomChips: { zoom: number; el: HTMLButtonElement }[] = [];
   private undoBtn: HTMLButtonElement;
   private redoBtn: HTMLButtonElement;
   private blackBtn: HTMLButtonElement;
@@ -70,22 +83,22 @@ export class Toolbar {
 
   constructor(host: ToolbarHost) {
     this.host = host;
-    const tools = h('div', { class: 'tb-group' });
+    const tools = h('div', { class: 'tb-group tools' });
     for (const t of TOOLS) {
       const b = iconButton(t.icon, t.title, () => host.setTool(t.id), 'tool');
       this.toolButtons.set(t.id, b);
       tools.append(b);
     }
-    const palette = h('div', { class: 'tb-group palette' });
+    this.palette = h('div', { class: 'tb-group palette' });
     host.settings().palette.forEach((c) => {
       const sw = h('button', { class: 'swatch', title: c, style: { background: c }, onclick: () => host.setColor(c) });
       sw.dataset.color = c;
       this.swatches.push(sw);
-      palette.append(sw);
+      this.palette.append(sw);
     });
     this.colorInput = h('input', { type: 'color', class: 'color-input', title: 'Custom colour' });
     this.colorInput.addEventListener('input', () => host.setColor(this.colorInput.value));
-    palette.append(h('label', { class: 'tb-btn color-pick', title: 'Custom colour…', html: icons.palette }, this.colorInput));
+    this.palette.append(h('label', { class: 'tb-btn color-pick', title: 'Custom colour…', html: icons.palette }, this.colorInput));
 
     this.sizeGroup = h('div', { class: 'tb-group sizes' });
     this.optionGroup = h('div', { class: 'tb-group options' });
@@ -102,8 +115,8 @@ export class Toolbar {
     this.presentBtn = h('button', { class: 'tb-present', onclick: () => host.togglePresentation(), title: 'Start / stop presentation (F5)' });
     const show = h('div', { class: 'tb-group right' }, overview, this.blackBtn, this.whiteBtn, this.freezeBtn, this.presentBtn);
 
-    this.docOnly = [tools, palette, this.sizeGroup, this.optionGroup, edit, show];
-    this.el = h('div', { class: 'toolbar' }, tools, palette, this.sizeGroup, this.optionGroup, edit, h('div', { class: 'tb-spacer' }), show);
+    this.docOnly = [tools, this.palette, this.sizeGroup, this.optionGroup, edit, show];
+    this.el = h('div', { class: 'toolbar' }, tools, this.palette, this.sizeGroup, this.optionGroup, edit, h('div', { class: 'tb-spacer' }), show);
     this.sync();
   }
 
@@ -117,32 +130,12 @@ export class Toolbar {
     for (const g of this.docOnly) g.classList.toggle('disabled', !st.hasDoc);
     for (const [id, b] of this.toolButtons) b.classList.toggle('active', id === s.tool);
 
-    const key = this.activeStyleKey();
-    const style = s.styles[key];
-    for (const sw of this.swatches) sw.classList.toggle('active', sw.dataset.color?.toLowerCase() === style.color.toLowerCase());
-    this.colorInput.value = style.color;
-
-    this.sizeGroup.replaceChildren(
-      ...SIZE_PRESETS[key].map((f, i) => {
-        const active = Math.abs(f - style.size) < 1e-6;
-        const dot = key === 'text' ? h('span', { class: 'size-text', style: { fontSize: `${10 + i * 3}px` } }, 'A') : h('span', { class: 'size-dot', style: { width: `${4 + i * 3.5}px`, height: `${4 + i * 3.5}px` } });
-        return h('button', { class: 'tb-btn size' + (active ? ' active' : ''), title: `Size ${i + 1}  ( [ / ] )`, onclick: () => this.host.setSize(f) }, dot);
-      }),
-    );
-
-    const opts: HTMLElement[] = [];
-    if (key === 'shape' && ['rect', 'ellipse'].includes(s.tool)) {
-      const b = h('button', { class: 'tb-btn' + (s.fillShapes ? ' active' : ''), title: 'Fill rectangles / ellipses', html: icons.fill, onclick: () => this.host.toggleFill() });
-      opts.push(b);
-    }
-    if (s.tool === 'eraser') {
-      opts.push(
-        h('button', { class: 'tb-chip' + (s.eraserMode === 'stroke' ? ' active' : ''), onclick: () => this.host.setEraserMode('stroke'), title: 'Erase whole strokes' }, 'Strokes'),
-        h('button', { class: 'tb-chip' + (s.eraserMode === 'partial' ? ' active' : ''), onclick: () => this.host.setEraserMode('partial'), title: 'Erase only under the eraser' }, 'Partial'),
-      );
-    }
-    this.optionGroup.replaceChildren(...opts);
-    this.optionGroup.style.display = opts.length ? '' : 'none';
+    const lensTool = s.tool === 'magnifier' || s.tool === 'blur';
+    this.palette.hidden = lensTool;
+    this.sizeGroup.hidden = lensTool;
+    if (s.tool === 'laser') this.syncLaser(s);
+    else if (!lensTool) this.syncStyle(s);
+    this.syncOptions(s);
 
     this.undoBtn.disabled = !st.canUndo;
     this.redoBtn.disabled = !st.canRedo;
@@ -151,5 +144,87 @@ export class Toolbar {
     this.freezeBtn.classList.toggle('active', st.frozen);
     this.presentBtn.innerHTML = (st.presenting ? icons.stop : icons.play) + `<span>${st.presenting ? 'Stop' : 'Present'}</span>`;
     this.presentBtn.classList.toggle('live', st.presenting);
+  }
+
+  /** Palette and size presets of the drawing style that belongs to the current tool. */
+  private syncStyle(s: Settings): void {
+    const key = this.activeStyleKey();
+    const style = s.styles[key];
+    this.markColor(style.color);
+    this.sizeGroup.replaceChildren(
+      ...SIZE_PRESETS[key].map((f, i) => {
+        const dot = key === 'text' ? h('span', { class: 'size-text', style: { fontSize: `${10 + i * 3}px` } }, 'A') : h('span', { class: 'size-dot', style: { width: `${4 + i * 3.5}px`, height: `${4 + i * 3.5}px` } });
+        return h('button', { class: 'tb-btn size' + (near(f, style.size) ? ' active' : ''), title: `Size ${i + 1}  ( [ / ] )`, onclick: () => this.host.setSize(f) }, dot);
+      }),
+    );
+  }
+
+  /** The laser uses the palette for its colour and its own dot sizes (pixels on the audience screen). */
+  private syncLaser(s: Settings): void {
+    const p = s.pointer;
+    this.markColor(p.laserColor);
+    this.sizeGroup.replaceChildren(
+      ...LASER_SIZES.map((px, i) => {
+        const d = 6 + i * 3.5;
+        const dot = h('span', { class: 'size-dot laser-dot', style: { width: `${d}px`, height: `${d}px`, background: p.laserColor } });
+        return h('button', { class: 'tb-btn size' + (near(px, p.laserSize) ? ' active' : ''), title: `Laser dot ${px} px  ( [ / ] )`, onclick: () => this.host.setPointer('laserSize', px) }, dot);
+      }),
+    );
+  }
+
+  private markColor(color: string): void {
+    for (const sw of this.swatches) sw.classList.toggle('active', sw.dataset.color?.toLowerCase() === color.toLowerCase());
+    this.colorInput.value = color;
+  }
+
+  private syncOptions(s: Settings): void {
+    const tool = s.tool;
+    const key = tool === 'magnifier' || tool === 'blur' ? tool : `${tool}|${s.fillShapes}|${s.eraserMode}`;
+    if (key !== this.optionsKey) {
+      this.optionsKey = key;
+      this.fields.clear();
+      this.zoomChips = [];
+      const opts = this.buildOptions(s);
+      this.optionGroup.replaceChildren(...opts);
+      this.optionGroup.hidden = opts.length === 0;
+    }
+    for (const [k, f] of this.fields) f.set(s.pointer[k]);
+    for (const c of this.zoomChips) c.el.classList.toggle('active', near(c.zoom, s.pointer.magnifierZoom));
+  }
+
+  private buildOptions(s: Settings): HTMLElement[] {
+    const tool = s.tool;
+    const opts: HTMLElement[] = [];
+    if (tool === 'rect' || tool === 'ellipse') {
+      opts.push(h('button', { class: 'tb-btn' + (s.fillShapes ? ' active' : ''), title: 'Fill rectangles / ellipses', html: icons.fill, onclick: () => this.host.toggleFill() }));
+    }
+    if (tool === 'eraser') {
+      opts.push(
+        h('button', { class: 'tb-chip' + (s.eraserMode === 'stroke' ? ' active' : ''), onclick: () => this.host.setEraserMode('stroke'), title: 'Erase whole strokes' }, 'Strokes'),
+        h('button', { class: 'tb-chip' + (s.eraserMode === 'partial' ? ' active' : ''), onclick: () => this.host.setEraserMode('partial'), title: 'Erase only under the eraser' }, 'Partial'),
+      );
+    }
+    if (tool === 'magnifier') {
+      for (const zoom of ZOOM_STEPS) {
+        const el = h('button', { class: 'tb-chip', title: `Magnify ${zoom}× (Shift+wheel changes the zoom)`, onclick: () => this.host.setPointer('magnifierZoom', zoom) }, `${zoom}×`);
+        this.zoomChips.push({ zoom, el });
+        opts.push(el);
+      }
+      opts.push(this.field(s, 'magnifierSize', 'Lens', 'Lens diameter in pixels on the audience screen (Ctrl+wheel)'));
+    }
+    if (tool === 'blur') {
+      opts.push(
+        this.field(s, 'blurSize', 'Area', 'Diameter of the sharp area in pixels on the audience screen (Ctrl+wheel)'),
+        this.field(s, 'blurStrength', 'Blur', 'Blur radius in pixels (Shift+wheel)'),
+      );
+    }
+    if (isPointerTool(tool)) opts.push(iconButton('settings', 'Pointer settings…', () => this.host.openPointerSettings()));
+    return opts;
+  }
+
+  private field(s: Settings, key: NumericPointerKey, label: string, title: string): HTMLElement {
+    const f = sliderField({ label, title, ...POINTER_LIMITS[key], value: s.pointer[key], unit: 'px', compact: true, onChange: (v) => this.host.setPointer(key, v) });
+    this.fields.set(key, f);
+    return f.el;
   }
 }

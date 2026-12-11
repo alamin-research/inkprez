@@ -7,6 +7,11 @@ next to the PDF. **File → Save PDF with Annotations…** writes them into a ne
 
 Built with Tauri 2 (Rust), TypeScript, pdf.js (rendering) and pdf-lib (export).
 
+- **Installer:** `Installer/InkBeam_<version>_x64-setup.exe` (per-user, no administrator
+  rights). See `Installer/README.txt`.
+- **Documentation:** the user and developer guide is in `doc/` (Sphinx/MyST for Read the
+  Docs). Build it locally with `npm run docs`.
+
 ## Using it
 
 1. **Open a PDF.** Use File → Open, drag the PDF onto the window, or start
@@ -40,6 +45,13 @@ Built with Tauri 2 (Rust), TypeScript, pdf.js (rendering) and pdf-lib (export).
   View → Back returns to where you were.
 - **Auto-reload:** when LaTeX recompiles the PDF, InkBeam reloads it and keeps the
   annotations by page number.
+- **Pointers:** a laser pointer (colour and size), a magnifier (zoom and lens size) and a
+  blur pointer (everything blurred except a sharp circle; the area is set with a slider or
+  typed in pixels). They show on both screens. Sizes are in audience-screen pixels.
+  Tools → Pointer Settings… holds all pointer settings.
+- **Window and theme:** the menu bar is the title bar (minimize, maximize and close at its
+  right end). A light theme is the default; the sun/moon button or View → Theme switches
+  to dark. The audience screen is always black around the slide.
 
 ### Keyboard
 
@@ -56,8 +68,10 @@ Built with Tauri 2 (Rust), TypeScript, pdf.js (rendering) and pdf-lib (export).
 | Esc | Pointer tool (follow links) |
 | P H E T | Pen, highlighter, eraser, text |
 | L A R O | Line, arrow, rectangle, ellipse (Shift: snap / square) |
-| V, K | Select & move, laser pointer |
+| V | Select & move |
+| K M S | Laser pointer, magnifier, blur pointer |
 | `[` `]`, Ctrl+1…8 | Smaller / larger, palette colours |
+| Ctrl+wheel, Shift+wheel | Pointer size; magnifier zoom or blur strength (with a pointer) |
 | Right-drag, stylus eraser end | Erase |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | Ctrl+C X V D, Del | Copy, cut, paste, duplicate, delete selection |
@@ -93,12 +107,20 @@ Tauri 2.13 needs Rust 1.92 or newer.
 
 ```powershell
 npm run deps        # install npm packages (Box-safe, see below)
-npm run icons       # regenerate icons from public/logo.svg (only after changing the logo)
+npm run icons       # regenerate icons and installer images from public/logo.svg
 npm run app:build   # -> src-tauri/target/release/InkBeam.exe and an NSIS installer
                     #    in src-tauri/target/release/bundle/nsis/
+npm run installer   # app:build, then copy the installer and SHA256SUMS.txt into Installer/
+                    #    ($env:INKBEAM_SKIP_BUILD='1' packages the last build)
 npm run app:dev     # run the desktop app with hot reload
 npm run dev         # run in a browser at http://localhost:1420/?open=/tests/decks/demo-overlays.pdf
+                    #    (add &frame=1 for the app's own title bar)
+npm run docs        # build doc/ with Sphinx (Python 3.13+) into %LOCALAPPDATA%\InkBeam-build\docs-html
+npm run docs:screenshots   # retake the documentation screenshots (needs npm run dev)
 ```
+
+The version number is in `package.json`, `src-tauri/tauri.conf.json` and
+`src-tauri/Cargo.toml`; keep them equal (see `doc/developer/releasing.md`).
 
 ### Box Drive / cloud-synced folders
 
@@ -116,6 +138,7 @@ Plain `npm install` replaces the `node_modules` junction with a real folder. Use
 npm test                                    # export / annotation-file unit tests (Node)
 npm run dev                                 # then, in a second terminal:
 node tests/e2e/browser-e2e.mjs <outDir>     # UI test in Microsoft Edge (playwright-core)
+node tests/e2e/pointers-e2e.mjs <outDir>    # pointers, theme and title bar in Edge
 node tests/e2e/app-e2e.mjs                  # tests the built InkBeam.exe via WebView2 DevTools
 ```
 
@@ -124,13 +147,17 @@ second screen) with their LaTeX sources.
 
 ## Project layout
 
-```
+```text
 src/core/       deck model, undo, frames/overlays, annotation file, geometry, freehand paths
 src/pdf/        pdf.js wrapper: render scheduler and cache, links, text
-src/ink/        canvas drawing and the annotation tools
+src/ink/        canvas drawing, the annotation tools, pointers (laser, magnifier, blur)
 src/export/     pdf-lib export (vector ink, text, comments, page labels)
-src/ui/         slide view, toolbar, menus, dialogs, overview
+src/ui/         slide view, toolbar, title bar/menus, dialogs, overview, theme
 src/app/        presenter and audience window controllers
 src/platform/   Tauri and browser back-ends (files, windows, displays, messaging)
 src-tauri/      Rust shell: file commands, PDF hand-off to the audience window, bundling
+scripts/        icons, installer packaging, docs build and screenshots, Box junctions
+doc/            documentation (Read the Docs: .readthedocs.yaml)
+Installer/      the Windows installer for distribution, with checksums
+tests/          unit and end-to-end tests, demo Beamer decks
 ```

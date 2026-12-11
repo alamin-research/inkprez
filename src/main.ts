@@ -7,6 +7,8 @@ import { ensureAnnotationFont } from './ink/canvas-render.ts';
 import { BrowserPlatform } from './platform/browser.ts';
 import { isTauri, type Platform } from './platform/platform.ts';
 import { TauriPlatform } from './platform/tauri.ts';
+import { loadSettings } from './ui/settings.ts';
+import { applyTheme } from './ui/theme.ts';
 
 /** Browser shortcuts that would reload, print or search the page instead of presenting. */
 function blockBrowserDefaults(): void {
@@ -39,6 +41,8 @@ async function boot(): Promise<void> {
   const tauri = isTauri();
   const audience = tauri ? getCurrentWebviewWindow().label === 'audience' : new URLSearchParams(location.search).get('view') === 'audience';
   const role = audience ? 'audience' : 'presenter';
+  // Theme first, so the first frame already has the right colours. The projector stays dark.
+  applyTheme(audience ? 'dark' : loadSettings().theme);
   const platform: Platform = tauri ? new TauriPlatform(role) : new BrowserPlatform(role);
   blockBrowserDefaults();
   await ensureAnnotationFont(TEXT_FONT_URL).catch((e) => console.warn('annotation font unavailable', e));

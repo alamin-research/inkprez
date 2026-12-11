@@ -1,13 +1,14 @@
 import type { Deck } from '../core/deck.ts';
 import { cloneWithNewId, eraseFromStroke, hitTest, itemIntersectsRect, itemsBBox, pointInRect, translateItem } from '../core/geometry.ts';
 import { TEXT_FONT_FAMILY, TEXT_LINE_HEIGHT, textBlockWidth, textLines } from '../core/text.ts';
-import type { Item, OwnedItem, Rect, ShapeItem, ShapeKind, Slide, StrokeItem, TextItem, ToolId } from '../core/types.ts';
+import type { Item, OwnedItem, PointerMode, PointerState, Rect, ShapeItem, ShapeKind, Slide, StrokeItem, TextItem, ToolId } from '../core/types.ts';
 import { r2, uid } from '../core/util.ts';
 import type { PdfLink } from '../pdf/pdfdoc.ts';
 import { h } from '../ui/dom.ts';
 import type { Settings, StyleKey } from '../ui/settings.ts';
 import type { SlideView } from '../ui/slide-view.ts';
-import { LASER_TRAIL_MS, drawItem, drawLaser, type LaserPoint } from './canvas-render.ts';
+import { drawItem } from './canvas-render.ts';
+import { drawPointer, newLaserTrail, trackPointer } from './pointer-fx.ts';
 
 export interface ToolHost {
   view: SlideView;
@@ -19,7 +20,10 @@ export interface ToolHost {
   /** sqrt(width * height) of the current slide, the reference for relative sizes. */
   sizeRef(): number;
   emitLive(item: Item | null): void;
-  emitLaser(p: { x: number; y: number } | null): void;
+  /** Show (or hide, null) the presentation pointer on the audience screen. */
+  emitPointer(state: PointerState | null): void;
+  /** Current style of a pointer mode, sizes in page units of the current slide. */
+  pointerStyle(mode: PointerMode): Omit<PointerState, 'x' | 'y'>;
   redrawCurrent(): void;
   linkAt(x: number, y: number): PdfLink | null;
   followLink(link: PdfLink): void;
@@ -41,6 +45,10 @@ interface Drag {
 }
 
 const SHAPES: ShapeKind[] = ['line', 'arrow', 'rect', 'ellipse'];
+
+export function isPointerTool(t: ToolId): t is PointerMode {
+  return t === 'laser' || t === 'magnifier' || t === 'blur';
+}
 let clipboard: Item[] = [];
 
 function pressureOf(e: PointerEvent): number {
@@ -63,9 +71,10 @@ export class ToolController {
   private host: ToolHost;
   private drag: Drag | null = null;
   private hover: { x: number; y: number } | null = null;
-  private trail: LaserPoint[] = [];
-  private laserVisible = false;
-  private laserDirty = false;
+  /** The pointer shown now (laser / magnifier / blur), null when hidden. */
+  private pointer: PointerState | null = null;
+  private trail = newLaserTrail();
+  private pointerDirty = false;
   private liveDirty = false;
   private raf = 0;
   private editor: TextEditor | null = null;
@@ -73,6 +82,9 @@ export class ToolController {
 
   constructor(host: ToolHost) {
     this.host = host;
+    host.view.onBaseDrawn = () => {
+      if (this.pointer && this.pointer.mode !== 'laser') this.schedule();
+    };
     const el = host.view.live;
     el.addEventListener('pointerdown', (e) => this.down(e));
     el.addEventListener('pointermove', (e) => this.move(e));
@@ -106,7 +118,7 @@ export class ToolController {
       this.selection.clear();
       this.host.selectionChanged();
     }
-    this.trail = [];
+    this.trail.points = [];
     this.host.emitLive(null);
     this.schedule();
   }
@@ -117,12 +129,15 @@ export class ToolController {
       this.selection.clear();
       this.host.selectionChanged();
     }
-    if (this.tool !== 'laser' && this.laserVisible) {
-      this.laserVisible = false;
-      this.host.emitLaser(null);
-    }
+    if (!isPointerTool(this.tool)) this.hidePointer();
+    else if (this.pointer) this.pointerMove(this.pointer); // switch mode in place
     this.updateCursor();
     this.schedule();
+  }
+
+  /** Pointer size, colour or zoom changed: show the new style right away. */
+  pointerStyleChanged(): void {
+    if (this.pointer && isPointerTool(this.tool)) this.pointerMove(this.pointer);
   }
 
   relayout(): void {
@@ -143,6 +158,8 @@ export class ToolController {
       select: 'default',
       eraser: 'none',
       laser: 'none',
+      magnifier: 'none',
+      blur: 'none',
     };
     this.host.view.live.style.cursor = cursors[this.tool] ?? 'default';
   }
@@ -163,7 +180,7 @@ export class ToolController {
     let tool = this.tool;
     const eraserEnd = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32) !== 0);
     const secondary = e.button === 2;
-    if (eraserEnd || (secondary && tool !== 'pointer' && tool !== 'laser')) tool = 'eraser';
+    if (eraserEnd || (secondary && tool !== 'pointer' && !isPointerTool(tool))) tool = 'eraser';
     else if (e.button !== 0) return;
     if (this.editor && tool !== 'text') this.editor.commit();
 
@@ -179,7 +196,7 @@ export class ToolController {
       this.host.deck()?.beginGesture('Erase');
       this.eraseAt(p.x, p.y);
     } else if (tool === 'select') this.selectDown(d, p, e.shiftKey);
-    else if (tool === 'laser') this.laserMove(p);
+    else if (isPointerTool(tool)) this.pointerMove(p);
     if (d.draft) this.liveDirty = true;
     this.schedule();
   }
@@ -189,7 +206,7 @@ export class ToolController {
     const d = this.drag;
     if (!d || e.pointerId !== d.pointerId) {
       this.hover = p;
-      if (p && this.tool === 'laser') this.laserMove(p);
+      if (p && isPointerTool(this.tool)) this.pointerMove(p);
       if (this.tool === 'pointer') this.updateLinkHover(p);
       if (this.tool === 'eraser' || this.tool === 'select') this.schedule();
       return;
@@ -237,7 +254,9 @@ export class ToolController {
         else if (d.band) d.band = { x: Math.min(d.start.x, p.x), y: Math.min(d.start.y, p.y), w: Math.abs(p.x - d.start.x), h: Math.abs(p.y - d.start.y) };
         break;
       case 'laser':
-        this.laserMove(p);
+      case 'magnifier':
+      case 'blur':
+        this.pointerMove(p);
         break;
     }
     d.last = p;
@@ -273,10 +292,7 @@ export class ToolController {
   private leave(e: PointerEvent): void {
     if (this.drag && e.pointerId === this.drag.pointerId) return;
     this.hover = null;
-    if (this.laserVisible) {
-      this.laserVisible = false;
-      this.host.emitLaser(null);
-    }
+    this.hidePointer();
     this.schedule();
   }
 
@@ -587,11 +603,19 @@ export class ToolController {
 
   // ---- laser & pointer --------------------------------------------------------------
 
-  private laserMove(p: { x: number; y: number }): void {
-    this.trail.push({ x: p.x, y: p.y, t: performance.now() });
-    if (this.trail.length > 64) this.trail.splice(0, this.trail.length - 64);
-    this.laserVisible = true;
-    this.laserDirty = true;
+  private pointerMove(p: { x: number; y: number }): void {
+    const tool = this.tool;
+    if (!isPointerTool(tool)) return;
+    this.pointer = { ...this.host.pointerStyle(tool), x: p.x, y: p.y };
+    trackPointer(this.trail, this.pointer);
+    this.pointerDirty = true;
+    this.schedule();
+  }
+
+  private hidePointer(): void {
+    if (!this.pointer) return;
+    this.pointer = null;
+    this.pointerDirty = true;
     this.schedule();
   }
 
@@ -617,10 +641,9 @@ export class ToolController {
       this.liveDirty = false;
       this.host.emitLive(d?.draft ?? null);
     }
-    if (this.laserDirty) {
-      this.laserDirty = false;
-      const last = this.trail.at(-1);
-      if (last && this.laserVisible) this.host.emitLaser(last);
+    if (this.pointerDirty) {
+      this.pointerDirty = false;
+      this.host.emitPointer(this.pointer);
     }
     const ctx = view.liveContext();
     if (!ctx) return;
@@ -661,15 +684,7 @@ export class ToolController {
       ctx.stroke();
       ctx.restore();
     }
-    if (this.trail.length) {
-      const now = performance.now();
-      drawLaser(ctx, this.trail, view.region?.w ?? 400, now, this.laserVisible);
-      const keep = this.trail.filter((p) => now - p.t < LASER_TRAIL_MS);
-      if (this.laserVisible && !keep.length) keep.push(this.trail.at(-1)!);
-      this.trail = keep;
-      if (this.trail.some((p) => now - p.t < LASER_TRAIL_MS)) this.schedule();
-      else if (!this.laserVisible) this.trail = [];
-    }
+    if (drawPointer(view, ctx, this.pointer, this.trail, () => this.schedule())) this.schedule();
   }
 }
 

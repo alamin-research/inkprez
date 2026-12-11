@@ -1,6 +1,7 @@
 import type { AudienceView, SyncMessage } from '../core/sync.ts';
-import type { Item } from '../core/types.ts';
-import { LASER_TRAIL_MS, drawItem, drawLaser, type LaserPoint } from '../ink/canvas-render.ts';
+import type { Item, PointerState } from '../core/types.ts';
+import { drawItem } from '../ink/canvas-render.ts';
+import { drawPointer, newLaserTrail, trackPointer } from '../ink/pointer-fx.ts';
 import { PdfDoc } from '../pdf/pdfdoc.ts';
 import type { Platform } from '../platform/platform.ts';
 import { h } from '../ui/dom.ts';
@@ -27,15 +28,22 @@ export class AudienceApp {
   private pending: AudienceView | null = null;
   private shown: AudienceView | null = null;
   private live: Item | null = null;
-  private trail: LaserPoint[] = [];
-  private laserVisible = false;
+  private pointer: PointerState | null = null;
+  private trail = newLaserTrail();
   private raf = 0;
   private cursorTimer = 0;
+  private reportedWidth = 0;
 
   constructor(platform: Platform, mount: HTMLElement) {
     this.p = platform;
     this.sv = new SlideView({ className: 'audience-view', padding: 0, priority: 10, holdPrevious: 250 });
-    this.sv.onLayout = () => this.schedule();
+    this.sv.onLayout = () => {
+      this.schedule();
+      this.reportMetrics();
+    };
+    this.sv.onBaseDrawn = () => {
+      if (this.pointer && this.pointer.mode !== 'laser') this.schedule();
+    };
     this.cover = h('div', { class: 'audience-cover' });
     this.waiting = h(
       'div',
@@ -53,6 +61,8 @@ export class AudienceApp {
   init(): void {
     this.p.onMessage((m) => this.onMessage(m));
     this.p.send({ t: 'hello' });
+    this.reportedWidth = 0;
+    this.reportMetrics();
   }
 
   private onMessage(msg: SyncMessage): void {
@@ -68,12 +78,9 @@ export class AudienceApp {
         this.live = msg.item;
         this.schedule();
         break;
-      case 'laser':
-        if (msg.visible) {
-          this.trail.push({ x: msg.x, y: msg.y, t: performance.now() });
-          if (this.trail.length > 64) this.trail.splice(0, this.trail.length - 64);
-        }
-        this.laserVisible = msg.visible;
+      case 'pointer':
+        this.pointer = msg.state;
+        trackPointer(this.trail, msg.state);
         this.schedule();
         break;
       case 'close':
@@ -117,7 +124,7 @@ export class AudienceApp {
       !prev || prev.source.kind !== v.source.kind || (prev.source.kind === 'pdf' && v.source.kind === 'pdf' && prev.source.page !== v.source.page);
     if (slideChanged) {
       this.live = null;
-      this.trail = [];
+      this.trail.points = [];
     }
     this.sv.setContent({ source: v.source, region: v.region, items: v.items });
     this.sv.prefetch(v.prefetch);
@@ -135,15 +142,15 @@ export class AudienceApp {
     const live = this.live;
     this.sv.setLiveBlend(!!(live && live.type === 'stroke' && live.tool === 'highlighter'));
     if (live) drawItem(ctx, live, true);
-    if (this.trail.length) {
-      const now = performance.now();
-      drawLaser(ctx, this.trail, this.sv.region?.w ?? 400, now, this.laserVisible);
-      const keep = this.trail.filter((p) => now - p.t < LASER_TRAIL_MS);
-      if (this.laserVisible && !keep.length) keep.push(this.trail.at(-1)!);
-      this.trail = keep;
-      if (this.trail.some((p) => now - p.t < LASER_TRAIL_MS)) this.schedule();
-      else if (!this.laserVisible) this.trail = [];
-    }
+    if (drawPointer(this.sv, ctx, this.pointer, this.trail, () => this.schedule())) this.schedule();
+  }
+
+  /** Tell the presenter how wide the slide is here, so pointer sizes are real screen pixels. */
+  private reportMetrics(): void {
+    const w = this.sv.base.width;
+    if (!this.sv.hasContent || !w || w === this.reportedWidth) return;
+    this.reportedWidth = w;
+    this.p.send({ t: 'metrics', slideWidthPx: w });
   }
 
   private wireInput(): void {

@@ -29,9 +29,23 @@ export interface FileStat {
   size: number;
 }
 
+export type WindowState = 'normal' | 'maximized' | 'fullscreen';
+
+/** Caption-button operations for a window without a native title bar. */
+export interface WindowFrame {
+  minimize(): Promise<void>;
+  /** Maximize or restore; leaves full screen first when the window is in full screen. */
+  toggleMaximize(): Promise<void>;
+  state(): Promise<WindowState>;
+  /** Called after the window was resized, maximized, restored or put in full screen. */
+  onStateChange(handler: () => void): void;
+}
+
 /** Everything the UI needs from the host (Tauri app or plain browser). */
 export interface Platform {
   readonly kind: 'tauri' | 'browser';
+  /** Set when the app draws its own title bar (no native frame); null otherwise. */
+  readonly windowFrame: WindowFrame | null;
 
   openFileDialog(opts: FileDialogOptions): Promise<string | null>;
   saveFileDialog(opts: FileDialogOptions): Promise<string | null>;
@@ -46,6 +60,8 @@ export interface Platform {
   openExternal(target: string): Promise<void>;
 
   setTitle(title: string): void;
+  /** Colour shown behind the page while it loads or resizes (follows the theme). */
+  setBackgroundColor(color: string): void;
   toggleFullscreen(): Promise<void>;
   /** Handler returns false to keep the window open. */
   onCloseRequested(handler: () => Promise<boolean>): void;

@@ -1,6 +1,6 @@
 [package]
 name = "inkbeam"
-version = "0.1.0"
+version = "0.2.0"
 description = "Dual-screen presenter for LaTeX Beamer PDFs with live annotations"
 authors = ["InkBeam"]
 edition = "2021"

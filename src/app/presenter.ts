@@ -4,10 +4,10 @@ import { computeFrames, detectNotesMode, frameRange, itemsOf, notesRegion, slide
 import { parseSidecar, serializeDeck, sidecarPathFor, type SidecarInfo } from '../core/sidecar.ts';
 import type { AudienceView, PresenterMessage, SyncMessage } from '../core/sync.ts';
 import { TEXT_FONT_URL } from '../core/text.ts';
-import type { BlankPattern, NotesMode, NotesSetting, OwnedItem, Rect, ScreenMode, Slide, ToolId } from '../core/types.ts';
+import type { BlankPattern, NotesMode, NotesSetting, OwnedItem, PointerMode, PointerState, Rect, ScreenMode, Slide, ToolId } from '../core/types.ts';
 import { basename, clamp, dirname, formatDuration, stripExtension } from '../core/util.ts';
 import { exportAnnotatedPdf } from '../export/pdf-export.ts';
-import { ToolController, type ToolHost } from '../ink/tools.ts';
+import { ToolController, isPointerTool, type ToolHost } from '../ink/tools.ts';
 import { PdfDoc, type PdfLink } from '../pdf/pdfdoc.ts';
 import type { DisplayInfo, FileStat, Platform } from '../platform/platform.ts';
 import { alertDialog, confirmDialog, modalOpen, promptNumber, toast } from '../ui/dialogs.ts';
@@ -15,11 +15,25 @@ import { h, isTextInput } from '../ui/dom.ts';
 import { icons } from '../ui/icons.ts';
 import { Menubar, type MenuDef, type MenuEntry } from '../ui/menubar.ts';
 import { Overview } from '../ui/overview.ts';
-import { SIZE_PRESETS, loadSettings, saveSettings, styleKeyFor, type Settings } from '../ui/settings.ts';
+import {
+  DEFAULT_SETTINGS,
+  LASER_SIZES,
+  SIZE_PRESETS,
+  clampPointer,
+  loadSettings,
+  saveSettings,
+  styleKeyFor,
+  type NumericPointerKey,
+  type PointerSettings,
+  type Settings,
+  type Theme,
+} from '../ui/settings.ts';
 import { SlideView, type SlideContent } from '../ui/slide-view.ts';
+import { THEME_BACKGROUND, applyTheme } from '../ui/theme.ts';
 import { Timer } from '../ui/timer.ts';
 import { Toolbar, type ToolbarState } from '../ui/toolbar.ts';
-import { exportOptionsDialog, showAbout, showShortcuts } from './app-dialogs.ts';
+import { titlebarButton, windowControls } from '../ui/window-controls.ts';
+import { exportOptionsDialog, pointerSettingsDialog, showAbout, showShortcuts } from './app-dialogs.ts';
 
 export const APP_VERSION: string = pkg.version;
 
@@ -56,7 +70,12 @@ const TOOL_KEYS: Record<string, ToolId> = {
   r: 'rect',
   o: 'ellipse',
   k: 'laser',
+  m: 'magnifier',
+  s: 'blur',
 };
+
+/** Width of the audience slide in pixels assumed until the audience window reports its size. */
+const DEFAULT_AUDIENCE_WIDTH = 1920;
 
 /** The presenter window: current slide with annotation tools, next slide, notes, timer. */
 export class PresenterApp {
@@ -105,6 +124,9 @@ export class PresenterApp {
   private jumpTimer = 0;
   private wheelAccum = 0;
   private wheelLock = 0;
+  private pointerWheelAccum = 0;
+  /** Slide width in pixels on the audience screen (reported by the audience window). */
+  private audienceSlidePx: number | null = null;
 
   // UI
   private readonly current: SlideView;
@@ -125,10 +147,13 @@ export class PresenterApp {
   private readonly side: HTMLElement;
   private readonly st: Record<'counter' | 'frame' | 'elapsed' | 'target' | 'clock' | 'save' | 'audience' | 'jump', HTMLElement>;
   private readonly timerBtn: HTMLButtonElement;
+  private readonly titleText: HTMLElement;
+  private readonly themeBtn: HTMLButtonElement;
 
   constructor(platform: Platform, mount: HTMLElement) {
     this.p = platform;
     this.s = loadSettings();
+    applyTheme(this.s.theme);
 
     this.current = new SlideView({ className: 'current', padding: 12, priority: 10, holdPrevious: 120 });
     this.nextView = new SlideView({ className: 'next', padding: 6, priority: 6 });
@@ -149,6 +174,8 @@ export class PresenterApp {
       setTool: (t) => this.setTool(t),
       setColor: (c) => this.setColor(c),
       setSize: (f) => this.setSize(f),
+      setPointer: (key, value) => this.setPointerSetting(key, value),
+      openPointerSettings: () => void this.openPointerSettings(),
       toggleFill: () => this.toggleSetting('fillShapes'),
       setEraserMode: (m) => {
         this.s.eraserMode = m;
@@ -164,9 +191,18 @@ export class PresenterApp {
       toggleFreeze: () => this.toggleFreeze(),
       togglePresentation: () => void this.togglePresentation(),
     });
-    const brand = h('div', { class: 'brand' }, h('img', { src: 'logo.svg', alt: '' }), h('span', null, 'InkBeam'));
-    this.menubar = new Menubar(this.menuDefs());
-    this.menubar.el.prepend(brand);
+    // Menu bar = title bar: logo, menus, document title (drag area), theme switch, window buttons.
+    const brand = h('div', { class: 'brand' }, h('img', { src: 'logo.svg', alt: '', draggable: 'false' }), h('span', null, 'InkBeam'));
+    this.titleText = h('div', { class: 'titlebar-title' });
+    this.themeBtn = titlebarButton('tb-theme', '', '', () => this.setTheme(this.s.theme === 'light' ? 'dark' : 'light'));
+    const frame = this.p.windowFrame;
+    this.menubar = new Menubar(this.menuDefs(), {
+      leading: brand,
+      center: this.titleText,
+      trailing: [this.themeBtn, ...(frame ? [windowControls(frame, () => void this.p.requestClose())] : [])],
+      dragRegion: !!frame,
+    });
+    this.updateThemeButton();
 
     // ---- layout ----
     this.badges = h('div', { class: 'stage-badges' });
@@ -264,6 +300,8 @@ export class PresenterApp {
     this.p.onAudienceClosed(() => {
       this.presenting = false;
       this.frozen = false;
+      this.audienceSlidePx = null;
+      this.tools.pointerStyleChanged();
       this.updateStatus();
       this.toolbar.sync();
     });
@@ -307,6 +345,12 @@ export class PresenterApp {
         break;
       case 'wheel':
         this.wheelNav(msg.dy);
+        break;
+      case 'metrics':
+        if (msg.slideWidthPx > 0 && msg.slideWidthPx !== this.audienceSlidePx) {
+          this.audienceSlidePx = msg.slideWidthPx;
+          this.tools.pointerStyleChanged();
+        }
         break;
     }
   }
@@ -435,7 +479,17 @@ export class PresenterApp {
       const doc = await PdfDoc.load(bytes);
       const stat = await this.p.stat(path).catch(() => null);
       this.tools.finishInteraction();
-      const r = parseSidecar(serializeDeck(this.deck.slides, this.sidecarInfo()), doc.numPages, doc.fingerprint);
+      const snapshot = serializeDeck(this.deck.slides, this.sidecarInfo());
+      const r = parseSidecar(snapshot, doc.numPages, doc.fingerprint);
+      // Annotations on pages that no longer exist would be lost with the next save: keep a copy.
+      let backup = '';
+      if (r.lossy && this.sidecarPath) {
+        const bak = this.sidecarPath + '.bak';
+        backup = await this.p.writeTextFile(bak, snapshot).then(
+          () => bak,
+          () => '',
+        );
+      }
       const keep = this.index;
       const old = this.doc;
       this.doc = doc;
@@ -455,7 +509,10 @@ export class PresenterApp {
       this.syncAudience(true);
       this.scheduleSave();
       toast(`Reloaded ${basename(path)} (${doc.numPages} pages)`, { timeout: 2500 });
-      if (r.lossy) toast(r.warnings.join(' '), { kind: 'error', timeout: 10000 });
+      if (r.lossy) {
+        const kept = backup ? ` The previous annotations were kept in ${basename(backup)}.` : '';
+        toast(r.warnings.join(' ') + kept, { kind: 'error', timeout: 12000 });
+      }
     } catch (e) {
       if (!auto) await alertDialog('Could not reload the PDF', errorText(e));
     } finally {
@@ -935,6 +992,8 @@ export class PresenterApp {
     const name = this.pdfPath ? basename(this.pdfPath) : null;
     const dirty = this.saveState === 'dirty' || this.saveState === 'error';
     this.p.setTitle(name ? `${dirty ? '● ' : ''}${name} — InkBeam` : 'InkBeam');
+    this.titleText.textContent = name ? `${dirty ? '● ' : ''}${name}` : '';
+    this.titleText.title = this.pdfPath ?? '';
   }
 
   private tick(): void {
@@ -1114,6 +1173,8 @@ export class PresenterApp {
   }
 
   private toggleFreeze(): void {
+    // The frozen picture should not keep a pointer that no longer follows the mouse.
+    if (!this.frozen) this.send({ t: 'pointer', state: null });
     this.frozen = !this.frozen;
     if (!this.frozen) this.syncAudience();
     this.updateStatus();
@@ -1141,7 +1202,8 @@ export class PresenterApp {
         return r ? Math.sqrt(r.w * r.h) : 300;
       },
       emitLive: (item) => this.sendAudience({ t: 'live', item }),
-      emitLaser: (p) => this.sendAudience(p ? { t: 'laser', x: p.x, y: p.y, visible: true } : { t: 'laser', x: 0, y: 0, visible: false }),
+      emitPointer: (state) => this.sendAudience({ t: 'pointer', state }),
+      pointerStyle: (mode) => this.pointerStyle(mode),
       redrawCurrent: () => this.refreshItems(),
       linkAt: (x, y) => this.linkAt(x, y),
       followLink: (l) => this.followLink(l),
@@ -1172,6 +1234,10 @@ export class PresenterApp {
 
   private setColor(c: string): void {
     if (this.tools.styleSelection({ color: c })) return;
+    if (this.s.tool === 'laser') {
+      this.setPointerSetting('laserColor', c);
+      return;
+    }
     let key = styleKeyFor(this.s.tool);
     if (!key) {
       this.setTool('pen');
@@ -1190,12 +1256,88 @@ export class PresenterApp {
   }
 
   private stepSize(dir: number): void {
-    const key = styleKeyFor(this.s.tool) ?? 'pen';
+    const t = this.s.tool;
+    if (t === 'laser') {
+      const cur = this.s.pointer.laserSize;
+      const preset = dir > 0 ? LASER_SIZES.find((v) => v > cur + 0.5) : LASER_SIZES.findLast((v) => v < cur - 0.5);
+      this.setPointerSetting('laserSize', preset ?? cur * (dir > 0 ? 1.2 : 1 / 1.2));
+      return;
+    }
+    if (t === 'magnifier' || t === 'blur') {
+      const k = t === 'magnifier' ? 'magnifierSize' : 'blurSize';
+      this.setPointerSetting(k, this.s.pointer[k] * (dir > 0 ? 1.1 : 1 / 1.1));
+      return;
+    }
+    const key = styleKeyFor(t) ?? 'pen';
     const presets = SIZE_PRESETS[key];
     const cur = this.s.styles[key].size;
     let idx = presets.reduce((best, v, i) => (Math.abs(v - cur) < Math.abs(presets[best] - cur) ? i : best), 0);
     idx = clamp(idx + dir, 0, presets.length - 1);
     this.setSize(presets[idx]);
+  }
+
+  /** Change a pointer setting (clamped), store it and show the result right away. */
+  private setPointerSetting<K extends keyof PointerSettings>(key: K, value: PointerSettings[K]): void {
+    const v = key === 'laserColor' ? value : clampPointer(key as NumericPointerKey, value as number);
+    if (this.s.pointer[key] === v) return;
+    this.s.pointer = { ...this.s.pointer, [key]: v };
+    this.persist();
+    this.tools.pointerStyleChanged();
+    this.toolbar.sync();
+  }
+
+  /**
+   * Style of a pointer for the current slide. Sizes are set in pixels of the audience screen
+   * and converted to page units here, so the pointer covers the same part of the slide on
+   * both screens.
+   */
+  private pointerStyle(mode: PointerMode): Omit<PointerState, 'x' | 'y'> {
+    const p = this.s.pointer;
+    const width = this.current.region?.w ?? 960;
+    const unit = width / (this.audienceSlidePx ?? DEFAULT_AUDIENCE_WIDTH); // page units per audience pixel
+    const size = mode === 'laser' ? p.laserSize : mode === 'magnifier' ? p.magnifierSize : p.blurSize;
+    return { mode, color: p.laserColor, size: size * unit, zoom: p.magnifierZoom, blur: p.blurStrength * unit };
+  }
+
+  private async openPointerSettings(): Promise<void> {
+    await pointerSettingsDialog({
+      pointer: () => this.s.pointer,
+      palette: this.s.palette,
+      set: (key, value) => this.setPointerSetting(key, value),
+      reset: () => {
+        for (const k of Object.keys(DEFAULT_SETTINGS.pointer) as (keyof PointerSettings)[]) this.setPointerSetting(k, DEFAULT_SETTINGS.pointer[k]);
+      },
+    });
+  }
+
+  /** Ctrl+wheel: pointer size; Shift+wheel: magnifier zoom or blur strength. */
+  private pointerWheel(e: WheelEvent): void {
+    // Chromium turns Shift+wheel into horizontal scrolling.
+    this.pointerWheelAccum += e.deltaY || e.deltaX;
+    if (Math.abs(this.pointerWheelAccum) < 50) return;
+    const dir = this.pointerWheelAccum < 0 ? 1 : -1; // wheel up = bigger
+    this.pointerWheelAccum = 0;
+    const t = this.s.tool;
+    if (e.shiftKey && t === 'magnifier') this.setPointerSetting('magnifierZoom', this.s.pointer.magnifierZoom + dir * 0.25);
+    else if (e.shiftKey && t === 'blur') this.setPointerSetting('blurStrength', this.s.pointer.blurStrength + dir);
+    else this.stepSize(dir);
+  }
+
+  private setTheme(theme: Theme): void {
+    if (this.s.theme === theme) return;
+    this.s.theme = theme;
+    this.persist();
+    applyTheme(theme);
+    this.p.setBackgroundColor(THEME_BACKGROUND[theme]);
+    this.updateThemeButton();
+  }
+
+  private updateThemeButton(): void {
+    const dark = this.s.theme === 'dark';
+    const label = dark ? 'Switch to the light theme' : 'Switch to the dark theme';
+    this.themeBtn.innerHTML = dark ? icons.sun : icons.moon;
+    this.themeBtn.title = label;
+    this.themeBtn.setAttribute('aria-label', label);
   }
 
   private toggleSetting(key: 'fillShapes' | 'pressure' | 'carryOverlays' | 'autoReload'): void {
@@ -1258,7 +1400,7 @@ export class PresenterApp {
     const slide = Deck.newSlide({ kind: 'blank', width: r.w, height: r.h, pattern: this.s.whiteboardPattern });
     deck.insertSlide(this.index + 1, slide, 'Insert whiteboard', this.index);
     this.goto(this.index + 1);
-    if (this.s.tool === 'pointer' || this.s.tool === 'laser') this.setTool('pen');
+    if (this.s.tool === 'pointer' || isPointerTool(this.s.tool)) this.setTool('pen');
   }
 
   private deleteWhiteboard(): void {
@@ -1415,6 +1557,13 @@ export class PresenterApp {
             },
             { label: 'Keep Annotations Across Overlays', checked: this.s.carryOverlays, action: () => this.toggleSetting('carryOverlays') },
             '-',
+            {
+              label: 'Theme',
+              submenu: () => [
+                { label: 'Light', radio: true, checked: this.s.theme === 'light', action: () => this.setTheme('light') },
+                { label: 'Dark', radio: true, checked: this.s.theme === 'dark', action: () => this.setTheme('dark') },
+              ],
+            },
             { label: 'Full Screen Presenter', shortcut: 'F11', action: () => void this.p.toggleFullscreen() },
           ];
         },
@@ -1432,7 +1581,11 @@ export class PresenterApp {
           tool('Arrow', 'arrow', 'A'),
           tool('Rectangle', 'rect', 'R'),
           tool('Ellipse', 'ellipse', 'O'),
+          '-',
           tool('Laser Pointer', 'laser', 'K'),
+          tool('Magnifier', 'magnifier', 'M'),
+          tool('Blur Pointer', 'blur', 'S'),
+          { label: 'Pointer Settings…', action: () => void this.openPointerSettings() },
           '-',
           {
             label: 'Eraser Mode',
@@ -1473,13 +1626,19 @@ export class PresenterApp {
       }
       if (this.handleKey(keyInfo(e))) e.preventDefault();
     });
-    const wheel = (e: WheelEvent) => {
-      if (e.ctrlKey || !this.deck) return;
+    const wheel = (e: WheelEvent, onSlide: boolean) => {
+      if (!this.deck) return;
+      if (onSlide && isPointerTool(this.s.tool) && (e.ctrlKey || e.shiftKey)) {
+        e.preventDefault();
+        this.pointerWheel(e);
+        return;
+      }
+      if (e.ctrlKey) return;
       e.preventDefault();
       this.wheelNav(e.deltaY);
     };
-    this.current.el.addEventListener('wheel', wheel, { passive: false });
-    this.nextView.el.addEventListener('wheel', wheel, { passive: false });
+    this.current.el.addEventListener('wheel', (e) => wheel(e, true), { passive: false });
+    this.nextView.el.addEventListener('wheel', (e) => wheel(e, false), { passive: false });
     window.addEventListener('beforeunload', () => {
       if (this.p.kind === 'browser') void this.flushSave();
     });

@@ -1,0 +1,37 @@
+/* Screenshots: thin frame so light UI images stand out from the page. */
+.rst-content img.screenshot,
+.rst-content figure img {
+  border: 1px solid #d6dae2;
+  border-radius: 4px;
+  box-shadow: 0 2px 10px rgba(16, 24, 40, 0.1);
+}
+
+.rst-content figure figcaption {
+  color: #5b6475;
+  font-size: 90%;
+}
+
+/* Keyboard keys */
+.rst-content kbd,
+kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid #c2c8d3;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: #f8f9fb;
+  color: #1c2230;
+  font: 85% Consolas, 'Cascadia Mono', monospace;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* Logo in the side bar */
+.wy-side-nav-search .wy-dropdown > a img.logo,
+.wy-side-nav-search > a img.logo {
+  width: 72px;
+}
+
+.wy-side-nav-search {
+  background: linear-gradient(135deg, #5b4bff, #1fa2ff);
+}

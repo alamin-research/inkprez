@@ -28,6 +28,8 @@ export interface RenderRequest {
   width: number; // device pixels
   height: number;
   priority?: number;
+  /** false: do not keep the result in the shared cache (large one-off renders). */
+  cache?: boolean;
 }
 
 export interface RenderHandle {
@@ -172,7 +174,7 @@ export class PdfDoc {
       canvas.height = height;
       await page.render({ canvas, viewport, background: '#ffffff' }).promise;
       result = canvas;
-      this.store(job.key, canvas);
+      if (job.req.cache !== false) this.store(job.key, canvas);
     } catch (e) {
       if (!this.destroyed) console.warn('PDF render failed', e);
     } finally {

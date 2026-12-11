@@ -2,6 +2,7 @@ import { strokeOutline } from '../core/freehand.ts';
 import { outlinePath, patternLayers, shapePath, type PathSink } from '../core/paths.ts';
 import { TEXT_FONT_FAMILY, lineBaseline, setTextMeasurer, textLines } from '../core/text.ts';
 import type { BlankPattern, Item, StrokeItem } from '../core/types.ts';
+import { hexToRgb } from '../core/util.ts';
 
 class Path2DSink implements PathSink {
   path = new Path2D();
@@ -104,16 +105,21 @@ export interface LaserPoint {
 
 export const LASER_TRAIL_MS = 380;
 
-/** Laser dot (+ fading trail). Sizes are relative to the slide width so both screens match. */
-export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserPoint[], slideWidth: number, now: number, visible: boolean): void {
-  const r = slideWidth * 0.0085;
+/**
+ * Laser dot with a fading trail. `size` is the dot's diameter in page units, so both screens
+ * show the same dot relative to the slide.
+ */
+export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserPoint[], color: string, size: number, now: number, visible: boolean): void {
+  const r = Math.max(0.5, size / 2);
+  const [cr, cg, cb] = hexToRgb(color).map((v) => Math.round(v * 255));
+  const rgba = (a: number) => `rgba(${cr}, ${cg}, ${cb}, ${a})`;
   const pts = trail.filter((p) => now - p.t < LASER_TRAIL_MS);
   ctx.save();
   // Separate translucent segments: round caps would overlap into visible beads at each joint.
   ctx.lineCap = 'butt';
   for (let i = 1; i < pts.length; i++) {
     const age = (now - pts[i].t) / LASER_TRAIL_MS;
-    ctx.strokeStyle = `rgba(255, 32, 32, ${0.55 * (1 - age)})`;
+    ctx.strokeStyle = rgba(0.55 * (1 - age));
     ctx.lineWidth = r * 1.1 * (1 - age * 0.6);
     ctx.beginPath();
     ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
@@ -122,14 +128,18 @@ export function drawLaser(ctx: CanvasRenderingContext2D, trail: LaserPoint[], sl
   }
   const last = trail.at(-1);
   if (visible && last) {
-    const g = ctx.createRadialGradient(last.x, last.y, 0, last.x, last.y, r * 2.4);
-    g.addColorStop(0, 'rgba(255, 70, 70, 1)');
-    g.addColorStop(0.35, 'rgba(255, 30, 30, 0.95)');
-    g.addColorStop(0.5, 'rgba(255, 0, 0, 0.35)');
-    g.addColorStop(1, 'rgba(255, 0, 0, 0)');
+    // Light core, solid dot, soft glow.
+    const R = r * 2.2;
+    const mix = (v: number) => Math.round(v + (255 - v) * 0.45);
+    const g = ctx.createRadialGradient(last.x, last.y, 0, last.x, last.y, R);
+    g.addColorStop(0, `rgba(${mix(cr)}, ${mix(cg)}, ${mix(cb)}, 1)`);
+    g.addColorStop(0.3, rgba(1));
+    g.addColorStop(0.45, rgba(0.95));
+    g.addColorStop(0.55, rgba(0.35));
+    g.addColorStop(1, rgba(0));
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(last.x, last.y, r * 2.4, 0, Math.PI * 2);
+    ctx.arc(last.x, last.y, R, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();

@@ -1,7 +1,9 @@
 import type { NotesMode } from '../core/types.ts';
 import type { ExportOptions } from '../export/pdf-export.ts';
+import { sliderField } from '../ui/controls.ts';
 import { showModal } from '../ui/dialogs.ts';
 import { h } from '../ui/dom.ts';
+import { POINTER_LIMITS, type NumericPointerKey, type PointerSettings } from '../ui/settings.ts';
 
 function checkbox(label: string, hint: string, checked: boolean, disabled = false): [HTMLElement, HTMLInputElement] {
   const input = h('input', { type: 'checkbox', checked, disabled });
@@ -78,6 +80,99 @@ export async function exportOptionsDialog(
   };
 }
 
+export interface PointerDialogHost {
+  pointer(): PointerSettings;
+  palette: string[];
+  set<K extends keyof PointerSettings>(key: K, value: PointerSettings[K]): void;
+  reset(): void;
+}
+
+/** Laser colour and size, magnifier zoom and lens, blur area and strength. Changes apply live. */
+export async function pointerSettingsDialog(host: PointerDialogHost): Promise<void> {
+  const p = host.pointer();
+  const preview = h('span', { class: 'laser-preview' });
+  const showPreview = () => {
+    const cur = host.pointer();
+    const d = Math.min(cur.laserSize, 64);
+    Object.assign(preview.style, { width: `${d}px`, height: `${d}px`, background: `radial-gradient(circle, #fff 0 18%, ${cur.laserColor} 30% 48%, transparent 72%)` });
+  };
+  const swatches: HTMLButtonElement[] = [];
+  const custom = h('input', { type: 'color', class: 'color-input-inline', value: p.laserColor, title: 'Custom colour', 'aria-label': 'Custom laser colour' });
+  const markColor = (c: string) => {
+    for (const s of swatches) s.classList.toggle('active', s.dataset.color?.toLowerCase() === c.toLowerCase());
+    custom.value = c;
+  };
+  const setColor = (c: string) => {
+    host.set('laserColor', c);
+    markColor(c);
+    showPreview();
+  };
+  for (const c of host.palette) {
+    const sw = h('button', { class: 'swatch', title: c, style: { background: c }, onclick: () => setColor(c) });
+    sw.dataset.color = c;
+    swatches.push(sw);
+  }
+  custom.addEventListener('input', () => setColor(custom.value));
+  markColor(p.laserColor);
+  showPreview();
+
+  const field = (key: NumericPointerKey, label: string, unit: string, hint: string) => {
+    const f = sliderField({
+      label,
+      title: hint,
+      ...POINTER_LIMITS[key],
+      value: p[key],
+      unit,
+      onChange: (v) => {
+        host.set(key, v);
+        if (key === 'laserSize') showPreview();
+      },
+    });
+    return h('div', { class: 'pointer-row' }, f.el, h('small', null, hint));
+  };
+
+  const body = h(
+    'div',
+    { class: 'pointer-settings' },
+    h(
+      'section',
+      null,
+      h('h3', null, 'Laser pointer ', h('kbd', null, 'K')),
+      h('div', { class: 'pointer-colors' }, h('span', { class: 'sf-label' }, 'Colour'), ...swatches, custom, preview),
+      field('laserSize', 'Size', 'px', 'Diameter of the dot.'),
+    ),
+    h(
+      'section',
+      null,
+      h('h3', null, 'Magnifier ', h('kbd', null, 'M')),
+      field('magnifierZoom', 'Zoom', '×', 'How much the lens enlarges the slide (Shift+wheel).'),
+      field('magnifierSize', 'Lens', 'px', 'Diameter of the lens (Ctrl+wheel).'),
+    ),
+    h(
+      'section',
+      null,
+      h('h3', null, 'Blur pointer ', h('kbd', null, 'S')),
+      field('blurSize', 'Area', 'px', 'Diameter of the sharp area around the pointer (Ctrl+wheel).'),
+      field('blurStrength', 'Blur', 'px', 'Blur radius of everything else (Shift+wheel).'),
+    ),
+    h('p', { class: 'modal-note' }, 'Sizes are pixels on the audience screen, so the pointer looks the same whatever the size of the presenter window. Until the audience window is open, a slide 1920 pixels wide is assumed.'),
+  );
+  const v = await showModal({
+    title: 'Pointer Settings',
+    body,
+    width: 560,
+    className: 'pointer-dialog',
+    buttons: [
+      { label: 'Reset to Defaults', value: 'reset' },
+      { label: 'Done', value: 'ok', primary: true },
+    ],
+  });
+  if (v === 'reset') {
+    host.reset();
+    return pointerSettingsDialog(host);
+  }
+}
+
 const SHORTCUTS: [string, [string, string][]][] = [
   [
     'Presentation',
@@ -102,7 +197,7 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Esc', 'Pointer (clicks follow PDF links)'],
       ['P  H  E  T', 'Pen, highlighter, eraser, text'],
       ['L  A  R  O', 'Line, arrow, rectangle, ellipse'],
-      ['V  /  K', 'Select & move  /  laser pointer'],
+      ['V', 'Select & move'],
       ['[  /  ]', 'Smaller / larger'],
       ['Ctrl+1 … Ctrl+8', 'Palette colours'],
       ['Shift while drawing', 'Straight line / snap angle / square'],
@@ -110,6 +205,16 @@ const SHORTCUTS: [string, [string, string][]][] = [
       ['Ctrl+Z  /  Ctrl+Y', 'Undo / redo'],
       ['Ctrl+C  X  V  D, Del', 'Copy, cut, paste, duplicate, delete selection'],
       ['Ctrl+M', 'Insert whiteboard slide'],
+    ],
+  ],
+  [
+    'Pointers',
+    [
+      ['K', 'Laser pointer'],
+      ['M', 'Magnifier'],
+      ['S', 'Blur pointer (only the area around the pointer stays sharp)'],
+      ['Ctrl+wheel  or  [  /  ]', 'Pointer size: laser dot, lens, sharp area'],
+      ['Shift+wheel', 'Magnifier zoom / blur strength'],
     ],
   ],
   [

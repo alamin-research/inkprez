@@ -17,8 +17,68 @@ export const SIZE_PRESETS: Record<StyleKey, number[]> = {
   text: [0.024, 0.032, 0.044, 0.062],
 };
 
+export type Theme = 'light' | 'dark';
+
+/**
+ * Presentation pointers. Sizes are pixels on the audience screen (a slide 1920 pixels wide is
+ * assumed until the audience window reports its real size).
+ */
+export interface PointerSettings {
+  laserColor: string;
+  /** Diameter of the laser dot. */
+  laserSize: number;
+  magnifierZoom: number;
+  /** Diameter of the magnifying lens. */
+  magnifierSize: number;
+  /** Diameter of the area the blur pointer leaves sharp. */
+  blurSize: number;
+  /** Blur radius outside that area. */
+  blurStrength: number;
+}
+
+export type PointerKey = keyof PointerSettings;
+
+/** Laser dot sizes offered in the toolbar (px). */
+export const LASER_SIZES = [16, 26, 38, 54];
+/** Magnifications offered in the toolbar. */
+export const ZOOM_STEPS = [1.5, 2, 3, 4];
+
+export type NumericPointerKey = Exclude<PointerKey, 'laserColor'>;
+
+/** Allowed range and step of every numeric pointer setting (sizes in whole pixels). */
+export const POINTER_LIMITS: Record<NumericPointerKey, { min: number; max: number; step: number }> = {
+  laserSize: { min: 6, max: 160, step: 1 },
+  magnifierZoom: { min: 1.25, max: 6, step: 0.05 },
+  magnifierSize: { min: 80, max: 1400, step: 1 },
+  blurSize: { min: 40, max: 1900, step: 1 },
+  blurStrength: { min: 1, max: 40, step: 1 },
+};
+
+/** Clamp a pointer setting to its allowed range (and step). */
+export function clampPointer(key: NumericPointerKey, v: number): number {
+  const { min, max, step } = POINTER_LIMITS[key];
+  if (!Number.isFinite(v)) return min;
+  const snapped = Math.round(v / step) * step;
+  return Math.min(max, Math.max(min, Number(snapped.toFixed(4))));
+}
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** Pointer settings from storage, with anything missing or invalid replaced by the default. */
+function sanitizePointer(raw: unknown, d: PointerSettings): PointerSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out = { ...d };
+  if (typeof r.laserColor === 'string' && HEX_COLOR.test(r.laserColor)) out.laserColor = r.laserColor;
+  for (const k of Object.keys(POINTER_LIMITS) as NumericPointerKey[]) {
+    if (typeof r[k] === 'number' && Number.isFinite(r[k])) out[k] = clampPointer(k, r[k]);
+  }
+  return out;
+}
+
 export interface Settings {
   tool: ToolId;
+  theme: Theme;
+  pointer: PointerSettings;
   styles: Record<StyleKey, ToolStyle>;
   palette: string[];
   fillShapes: boolean;
@@ -40,6 +100,15 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   tool: 'pen',
+  theme: 'light',
+  pointer: {
+    laserColor: '#ff1f1f',
+    laserSize: 26,
+    magnifierZoom: 2,
+    magnifierSize: 420,
+    blurSize: 380,
+    blurStrength: 10,
+  },
   styles: {
     pen: { color: '#e53935', size: SIZE_PRESETS.pen[1] },
     highlighter: { color: '#ffd400', size: SIZE_PRESETS.highlighter[1] },
@@ -81,6 +150,8 @@ export function loadSettings(): Settings {
         ...raw,
         styles,
         export: { ...d.export, ...(raw.export ?? {}) },
+        pointer: sanitizePointer(raw.pointer, d.pointer),
+        theme: raw.theme === 'dark' ? 'dark' : 'light',
         palette: Array.isArray(raw.palette) && raw.palette.length ? raw.palette : d.palette,
         recent: Array.isArray(raw.recent) ? raw.recent.filter((r: unknown) => typeof r === 'string') : [],
       };

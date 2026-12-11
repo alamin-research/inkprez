@@ -17,7 +17,21 @@ export interface MenuDef {
   items: () => MenuEntry[];
 }
 
-/** Classic File/Edit/View menu bar (HTML, so it matches the dark UI and never steals keys). */
+export interface MenubarOptions {
+  /** Shown before the menus (logo). */
+  leading?: Node;
+  /** Fills the free space after the menus (window title). */
+  center?: Node;
+  /** Shown at the right end (theme switch, window buttons). */
+  trailing?: Node[];
+  /**
+   * The bar doubles as the window title bar: empty space and non-interactive parts move the
+   * window (double-click maximizes); buttons keep working normally.
+   */
+  dragRegion?: boolean;
+}
+
+/** Classic File/Edit/View menu bar (HTML, so it follows the app theme and never steals keys). */
 export class Menubar {
   readonly el: HTMLElement;
   private menus: MenuDef[];
@@ -26,9 +40,10 @@ export class Menubar {
   private dropdown: HTMLElement | null = null;
   private submenu: HTMLElement | null = null;
 
-  constructor(menus: MenuDef[], trailing?: Node) {
+  constructor(menus: MenuDef[], opts: MenubarOptions = {}) {
     this.menus = menus;
-    this.el = h('nav', { class: 'menubar', role: 'menubar' });
+    this.el = h('nav', { class: 'menubar' + (opts.dragRegion ? ' titlebar' : ''), role: 'menubar', 'data-tauri-drag-region': opts.dragRegion ? 'deep' : undefined });
+    if (opts.leading) this.el.append(opts.leading);
     menus.forEach((m, i) => {
       const b = h('button', { class: 'menu-top', role: 'menuitem' }, m.label);
       b.addEventListener('pointerdown', (e) => {
@@ -42,7 +57,7 @@ export class Menubar {
       this.buttons.push(b);
       this.el.append(b);
     });
-    if (trailing) this.el.append(h('div', { class: 'menubar-spacer' }), trailing);
+    this.el.append(h('div', { class: 'menubar-spacer' }, opts.center ?? null), ...(opts.trailing ?? []));
     document.addEventListener('pointerdown', (e) => {
       if (this.openIndex < 0) return;
       const t = e.target as Node;

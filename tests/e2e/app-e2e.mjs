@@ -1,11 +1,15 @@
 // End-to-end test of the built desktop app (InkBeam.exe) through the WebView2 DevTools port.
 //   node tests/e2e/app-e2e.mjs [path\to\InkBeam.exe] [workDir]
-// Copies a demo deck into workDir, opens it via the command line, and checks file I/O,
-// autosave, the audience window, export, auto-reload and shutdown.
+// Copies a demo deck into workDir, opens it via the command line, and checks the frameless
+// window and its title bar buttons, file I/O, autosave, the audience window and pointers,
+// export, auto-reload and shutdown. The app runs with a fresh WebView2 profile in workDir
+// (WEBVIEW2_USER_DATA_FOLDER), so it starts with default settings and leaves the user's
+// own settings and recent files alone.
 import { chromium } from 'playwright-core';
+import { PDFDocument } from 'pdf-lib';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,13 +39,22 @@ async function until(fn, what, timeout = 15000) {
 const problems = [];
 const watch = (page, name) => {
   page.on('console', (m) => {
+    // The test's own pixel checks read canvases back; the app never does.
+    if (/willReadFrequently/.test(m.text())) return;
     if (m.type() === 'error' || m.type() === 'warning') problems.push(`[${name} ${m.type()}] ${m.text()}`);
   });
   page.on('pageerror', (e) => problems.push(`[${name} pageerror] ${e.message}`));
 };
 
 step(`launch ${exe}`);
-const child = spawn(exe, [pdf], { env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` }, stdio: 'ignore' });
+const child = spawn(exe, [pdf], {
+  env: {
+    ...process.env,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
+    WEBVIEW2_USER_DATA_FOLDER: join(work, 'webview2-profile'),
+  },
+  stdio: 'ignore',
+});
 let exited = false;
 child.on('exit', () => (exited = true));
 
@@ -59,6 +72,38 @@ try {
   // The app sets the native window title (document.title stays "InkBeam").
   const title = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|title', { label: 'main' }));
   assert.match(title, /deck with spaces\.pdf — InkBeam/);
+
+  const win = (cmd) => page.evaluate((c) => window.__TAURI_INTERNALS__.invoke(`plugin:window|${c}`, { label: 'main' }), cmd);
+  step('frameless window: own title bar, maximized to the work area');
+  assert.equal(await win('is_decorated'), false, 'no native title bar');
+  assert.equal(await page.locator('.menubar.titlebar[data-tauri-drag-region="deep"] .win-controls .win-btn').count(), 3);
+  assert.match(await page.locator('.titlebar-title').textContent(), /deck with spaces\.pdf/);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light', 'light theme by default');
+  await until(async () => (await win('is_maximized')) === true, 'maximized at start', 5000);
+  {
+    // Undecorated maximized windows must leave the taskbar visible: the client area is the work area.
+    const { workArea: wa } = await win('current_monitor');
+    const pos = await win('inner_position');
+    const size = await win('inner_size');
+    const fits =
+      pos.x >= wa.position.x - 1 && pos.y >= wa.position.y - 1 &&
+      pos.x + size.width <= wa.position.x + wa.size.width + 1 && pos.y + size.height <= wa.position.y + wa.size.height + 1 &&
+      size.width >= wa.size.width - 2 && size.height >= wa.size.height - 2;
+    assert.ok(fits, `maximized window ${JSON.stringify({ pos, size })} fills the work area ${JSON.stringify(wa)}`);
+  }
+
+  step('title bar maximize button restores and maximizes');
+  const maxBtn = page.locator('.win-controls .win-btn.max');
+  assert.equal(await maxBtn.getAttribute('title'), 'Restore Down');
+  await maxBtn.click();
+  await until(async () => (await win('is_maximized')) === false, 'restored', 5000);
+  await until(async () => (await maxBtn.getAttribute('title')) === 'Maximize', 'button shows Maximize', 5000);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.window), 'normal');
+  await maxBtn.click();
+  await until(async () => (await win('is_maximized')) === true, 'maximized again', 5000);
+  await until(async () => (await maxBtn.getAttribute('title')) === 'Restore Down', 'button shows Restore Down', 5000);
+  await page.waitForFunction(() => document.querySelector('.st-counter')?.textContent?.trim() === '1 / 12');
+  await sleep(500); // let the slide settle at the maximized size before drawing on it
 
   step('draw -> annotation file written next to the PDF');
   const box = await page.locator('.slide-view.current .sv-live').boundingBox();
@@ -95,6 +140,24 @@ try {
   await audience.screenshot({ path: join(work, 'app-audience.png') });
   const audienceTitle = await audience.evaluate(() => window.__TAURI_INTERNALS__.invoke('plugin:window|title', { label: 'audience' }));
   assert.equal(audienceTitle, 'InkBeam — Audience');
+  assert.equal(await audience.evaluate(() => document.documentElement.dataset.theme), 'dark', 'audience is always dark');
+
+  step('laser pointer reaches the audience window');
+  await until(async () => (await page.evaluate(() => window.inkbeam.audienceSlidePx)) > 0, 'audience slide width report', 10000);
+  await page.keyboard.press('k');
+  const lb = await page.locator('.slide-view.current .sv-live').boundingBox();
+  await page.mouse.move(lb.x + lb.width * 0.45, lb.y + lb.height * 0.5);
+  await page.mouse.move(lb.x + lb.width * 0.5, lb.y + lb.height * 0.5, { steps: 4 });
+  await audience.waitForFunction(
+    () => {
+      const c = document.querySelector('.audience-view .sv-live');
+      return !!c?.width && c.getContext('2d').getImageData(Math.round(c.width / 2), Math.round(c.height / 2), 1, 1).data[3] > 0;
+    },
+    null,
+    { timeout: 10000 },
+  );
+  await audience.screenshot({ path: join(work, 'app-audience-laser.png') });
+  await page.keyboard.press('p'); // back to the pen for the drawing below
 
   step('export writes a PDF through the backend');
   const out = join(work, 'exported é.pdf');
@@ -118,6 +181,31 @@ try {
   await until(async () => (await page.evaluate(() => window.inkbeam.docVersion)) > v0, 'reload', 10000);
   const items = await page.evaluate(() => window.inkbeam.deck.slides[0].items.length);
   assert.equal(items, 1, 'annotations survive the reload');
+
+  step('reload with fewer pages keeps a backup of the annotations');
+  await page.keyboard.press('End');
+  await page.waitForFunction(() => document.querySelector('.st-counter')?.textContent?.trim() === '12 / 12');
+  await sleep(300);
+  const eb = await page.locator('.slide-view.current .sv-live').boundingBox();
+  await page.mouse.move(eb.x + eb.width * 0.3, eb.y + eb.height * 0.3);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(eb.x + eb.width * (0.3 + i * 0.04), eb.y + eb.height * (0.3 + 0.04 * Math.sin(i)), { steps: 3 });
+  await page.mouse.up();
+  const inkOnLastPage = (text) => JSON.parse(text).slides.some((s) => s.page === 12 && s.items.length > 0);
+  await until(async () => inkOnLastPage(readFileSync(sidecar, 'utf8')), 'annotation on page 12 saved', 8000);
+  const v1 = await page.evaluate(() => window.inkbeam.docVersion);
+  const shorter = await PDFDocument.load(readFileSync(pdf));
+  shorter.removePage(11);
+  writeFileSync(pdf, await shorter.save());
+  await until(async () => (await page.evaluate(() => window.inkbeam.docVersion)) > v1, 'reload of the shorter PDF', 10000);
+  assert.equal(await page.evaluate(() => window.inkbeam.doc.numPages), 11);
+  await until(async () => existsSync(`${sidecar}.bak`), 'backup file', 5000);
+  assert.ok(inkOnLastPage(readFileSync(`${sidecar}.bak`, 'utf8')), 'the backup keeps the annotation of the removed page');
+  await page.locator('.toast.error', { hasText: 'deck with spaces.inkbeam.json.bak' }).waitFor({ timeout: 5000 });
+
+  step('title bar minimize button');
+  await page.locator('.win-controls .win-btn.min').click();
+  await until(async () => (await win('is_minimized')) === true, 'minimized', 5000);
 
   step('closing the presenter exits the app');
   await page.evaluate(() => void window.inkbeam.p.requestClose());

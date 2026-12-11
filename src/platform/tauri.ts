@@ -5,7 +5,7 @@ import { WebviewWindow, getCurrentWebviewWindow } from '@tauri-apps/api/webviewW
 import { availableMonitors, currentMonitor, type Monitor } from '@tauri-apps/api/window';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import type { PresenterMessage, SyncMessage } from '../core/sync.ts';
-import type { DisplayInfo, FileDialogOptions, FileStat, Platform } from './platform.ts';
+import type { DisplayInfo, FileDialogOptions, FileStat, Platform, WindowFrame } from './platform.ts';
 
 const EVENT = 'inkbeam-sync';
 const AUDIENCE = 'audience';
@@ -34,6 +34,8 @@ export class TauriPlatform implements Platform {
   private closedHandlers: (() => void)[] = [];
   private sendChain: Promise<void> = Promise.resolve();
   private receiveChain: Promise<void> = Promise.resolve();
+  /** The presenter window has no native title bar (decorations: false); the UI draws one. */
+  readonly windowFrame: WindowFrame | null;
 
   constructor(role: Role) {
     this.role = role;
@@ -41,6 +43,19 @@ export class TauriPlatform implements Platform {
       // A leftover audience window (e.g. after a reload of the presenter) would be out of sync.
       void WebviewWindow.getByLabel(AUDIENCE).then((w) => w?.destroy());
     }
+    const win = this.win;
+    this.windowFrame =
+      role === 'presenter'
+        ? {
+            minimize: () => win.minimize(),
+            toggleMaximize: async () => {
+              if (await win.isFullscreen()) await win.setFullscreen(false);
+              else await win.toggleMaximize();
+            },
+            state: async () => ((await win.isFullscreen()) ? 'fullscreen' : (await win.isMaximized()) ? 'maximized' : 'normal'),
+            onStateChange: (handler) => void win.onResized(() => handler()),
+          }
+        : null;
   }
 
   // ---- files -------------------------------------------------------------------------
@@ -91,6 +106,10 @@ export class TauriPlatform implements Platform {
 
   setTitle(title: string): void {
     void this.win.setTitle(title);
+  }
+
+  setBackgroundColor(color: string): void {
+    void this.win.setBackgroundColor(color).catch(() => {});
   }
 
   async toggleFullscreen(): Promise<void> {

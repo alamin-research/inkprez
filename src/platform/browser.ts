@@ -1,11 +1,33 @@
-import type { SyncMessage } from '../core/sync.ts';
+import { isAudienceMessage, type SyncMessage } from '../core/sync.ts';
 import { basename } from '../core/util.ts';
-import type { DisplayInfo, FileDialogOptions, FileStat, Platform } from './platform.ts';
+import type { DisplayInfo, FileDialogOptions, FileStat, Platform, WindowFrame } from './platform.ts';
 
 const CHANNEL = 'inkbeam-sync';
 const TEXT_PREFIX = 'inkbeam.file:';
 
 type Role = 'presenter' | 'audience';
+
+/** Caption buttons that only track their own state (browser mode, `?frame=1`). */
+function emulatedFrame(): WindowFrame {
+  let maximized = true;
+  const handlers: (() => void)[] = [];
+  const notify = () => handlers.forEach((h) => h());
+  return {
+    minimize: async () => {
+      document.documentElement.dataset.minimized = String(Number(document.documentElement.dataset.minimized ?? 0) + 1);
+    },
+    toggleMaximize: async () => {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else maximized = !maximized;
+      notify();
+    },
+    state: async () => (document.fullscreenElement ? 'fullscreen' : maximized ? 'maximized' : 'normal'),
+    onStateChange: (h) => {
+      handlers.push(h);
+      window.addEventListener('resize', h);
+    },
+  };
+}
 
 /**
  * Platform implementation for a plain browser (development and automated UI tests).
@@ -20,9 +42,15 @@ export class BrowserPlatform implements Platform {
   private audienceWin: Window | null = null;
   private closedHandlers: (() => void)[] = [];
   private pollTimer = 0;
+  /**
+   * Browsers have their own frame; `?frame=1` shows the app's title bar anyway (with caption
+   * buttons that only change their own state) for screenshots and UI tests.
+   */
+  readonly windowFrame: WindowFrame | null;
 
   constructor(role: Role) {
     this.role = role;
+    this.windowFrame = role === 'presenter' && new URLSearchParams(location.search).get('frame') === '1' ? emulatedFrame() : null;
   }
 
   private register(file: File): string {
@@ -91,6 +119,10 @@ export class BrowserPlatform implements Platform {
 
   setTitle(title: string): void {
     document.title = title;
+  }
+
+  setBackgroundColor(): void {
+    /* the page background follows the CSS theme */
   }
 
   async toggleFullscreen(): Promise<void> {
@@ -166,8 +198,7 @@ export class BrowserPlatform implements Platform {
     this.channel.addEventListener('message', (e: MessageEvent<SyncMessage>) => {
       const m = e.data;
       // Presenter and audience share one channel: only take messages meant for this side.
-      const fromAudience = m.t === 'hello' || m.t === 'key' || m.t === 'wheel';
-      if (fromAudience === (this.role === 'presenter')) handler(m);
+      if (isAudienceMessage(m) === (this.role === 'presenter')) handler(m);
     });
   }
 }
