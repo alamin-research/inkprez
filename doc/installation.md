@@ -35,7 +35,7 @@ Compare the SHA-256 hash of the installer with the line for that file in
 `SHA256SUMS.txt`, for example in PowerShell:
 
 ```powershell
-Get-FileHash .\InkBeam_0.3.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\InkBeam_0.4.0_x64-setup.exe -Algorithm SHA256
 ```
 
 ## Open PDFs with InkBeam

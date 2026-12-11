@@ -1,7 +1,7 @@
 // Unit tests of the stored settings: pointer limits, validation of stored values, theme.
 // Run with `npm test` (Node's built-in TypeScript support).
 import assert from 'node:assert/strict';
-import { clampPointer, DEFAULT_SETTINGS, loadSettings, POINTER_LIMITS, saveSettings } from '../../src/ui/settings.ts';
+import { clampPointer, DEFAULT_SETTINGS, DEFAULTS_VERSION, LASER_SIZES, loadSettings, POINTER_LIMITS, saveSettings, SIZE_PRESETS } from '../../src/ui/settings.ts';
 
 // In-memory localStorage (Node's own needs --localstorage-file to be usable).
 const store = new Map<string, string>();
@@ -42,6 +42,7 @@ assert.notEqual(s.pointer, DEFAULT_SETTINGS.pointer, 'a copy, not the defaults o
 // Stored values are validated: clamped, snapped, wrong types and colours replaced by defaults
 stored({
   theme: 'dark',
+  defaultsVersion: DEFAULTS_VERSION,
   pointer: { laserColor: '#00Ff00', laserSize: 500, magnifierZoom: 2.123, magnifierSize: 'big', blurSize: -5, blurStrength: null },
 });
 s = loadSettings();
@@ -65,6 +66,30 @@ assert.deepEqual(s.pointer, DEFAULT_SETTINGS.pointer);
 stored('{not json');
 assert.deepEqual(loadSettings(), DEFAULT_SETTINGS, 'corrupt settings: defaults');
 console.log('loadSettings validation: ok');
+
+// Thinnest pen and smallest laser dot are the defaults; settings stored before that change
+// pick them up once, later choices are kept.
+store.clear();
+s = loadSettings();
+assert.equal(s.styles.pen.size, SIZE_PRESETS.pen[0]);
+assert.equal(s.pointer.laserSize, LASER_SIZES[0]);
+assert.equal(s.handedness, 'right');
+const pen = { color: '#000000', size: SIZE_PRESETS.pen[2] };
+stored({ styles: { pen }, pointer: { laserSize: 38 } });
+s = loadSettings();
+assert.equal(s.styles.pen.size, SIZE_PRESETS.pen[0], 'old pen size reset once');
+assert.equal(s.styles.pen.color, '#000000', 'pen colour kept');
+assert.equal(s.pointer.laserSize, LASER_SIZES[0], 'old laser size reset once');
+assert.equal(s.defaultsVersion, DEFAULTS_VERSION);
+stored({ defaultsVersion: DEFAULTS_VERSION, styles: { pen }, pointer: { laserSize: 38 } });
+s = loadSettings();
+assert.equal(s.styles.pen.size, SIZE_PRESETS.pen[2], 'a size chosen after the change is kept');
+assert.equal(s.pointer.laserSize, 38);
+stored({ handedness: 'left' });
+assert.equal(loadSettings().handedness, 'left');
+stored({ handedness: 'both' });
+assert.equal(loadSettings().handedness, 'right', 'unknown hand falls back to right');
+console.log('size defaults and handedness: ok');
 
 // Round trip
 store.clear();

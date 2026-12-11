@@ -60,9 +60,13 @@ Click a palette colour or **Custom colour…** (the palette icon) to choose any 
 {kbd}`Ctrl+1` ... {kbd}`Ctrl+8` select the palette colours. Every kind of tool keeps its own
 colour and size: pen, highlighter, shapes and text.
 
-The size buttons offer three or four sizes; {kbd}`[` and {kbd}`]` step down and up. Sizes
-are relative to the slide, so a stroke looks the same on every screen and in the
-exported PDF, whatever the window size.
+The size buttons offer three to five sizes; {kbd}`[` and {kbd}`]` step down and up. The pen
+has five and starts at the thinnest. Sizes are relative to the slide, so a stroke looks the
+same on every screen and in the exported PDF, whatever the window size.
+
+With the pen, the cursor is a small pen whose tip marks where the ink goes. It leans to the
+right for right-handed writers; for left-handed writers choose **Tools → Writing Hand →
+Left-handed** and it leans to the left.
 
 ## Selecting, moving and editing
 

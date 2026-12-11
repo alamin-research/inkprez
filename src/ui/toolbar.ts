@@ -153,7 +153,7 @@ export class Toolbar {
     this.markColor(style.color);
     this.sizeGroup.replaceChildren(
       ...SIZE_PRESETS[key].map((f, i) => {
-        const dot = key === 'text' ? h('span', { class: 'size-text', style: { fontSize: `${10 + i * 3}px` } }, 'A') : h('span', { class: 'size-dot', style: { width: `${4 + i * 3.5}px`, height: `${4 + i * 3.5}px` } });
+        const dot = key === 'text' ? h('span', { class: 'size-text', style: { fontSize: `${10 + i * 3}px` } }, 'A') : h('span', { class: 'size-dot', style: { width: `${3 + i * 3}px`, height: `${3 + i * 3}px` } });
         return h('button', { class: 'tb-btn size' + (near(f, style.size) ? ' active' : ''), title: `Size ${i + 1}  ( [ / ] )`, onclick: () => this.host.setSize(f) }, dot);
       }),
     );
@@ -165,7 +165,7 @@ export class Toolbar {
     this.markColor(p.laserColor);
     this.sizeGroup.replaceChildren(
       ...LASER_SIZES.map((px, i) => {
-        const d = 6 + i * 3.5;
+        const d = 5 + i * 3;
         const dot = h('span', { class: 'size-dot laser-dot', style: { width: `${d}px`, height: `${d}px`, background: p.laserColor } });
         return h('button', { class: 'tb-btn size' + (near(px, p.laserSize) ? ' active' : ''), title: `Laser dot ${px} px  ( [ / ] )`, onclick: () => this.host.setPointer('laserSize', px) }, dot);
       }),

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 - 2026-12-11
+
+- **Go to a slide by typing its number**, as in PowerPoint: {kbd}`5` jumps to slide 5. The
+  jump is immediate when no longer number fits the deck, otherwise it follows a short
+  pause or {kbd}`Enter`.
+- **Esc ends the presentation** once there is nothing else to cancel (a typed slide
+  number, a drawing tool, a black or white screen, a frozen audience screen).
+- **Pen cursor:** the pen tool shows a small pen instead of a crosshair, leaning right for
+  right-handed writers. **Tools → Writing Hand → Left-handed** makes it lean left.
+- **Thinner sizes:** the pen has a fifth, thinner size and the laser pointer a 10 px dot.
+  Both are now the defaults; existing installs switch to them once, after which your
+  own choice is kept.
+
 ## 0.3.0 - 2026-12-10
 
 ### Videos

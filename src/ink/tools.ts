@@ -5,7 +5,7 @@ import type { Item, OwnedItem, PointerMode, PointerState, Rect, ShapeItem, Shape
 import { r2, uid } from '../core/util.ts';
 import type { PdfLink } from '../pdf/pdfdoc.ts';
 import { h } from '../ui/dom.ts';
-import type { Settings, StyleKey } from '../ui/settings.ts';
+import type { Handedness, Settings, StyleKey } from '../ui/settings.ts';
 import type { SlideView } from '../ui/slide-view.ts';
 import { drawItem } from './canvas-render.ts';
 import { drawPointer, newLaserTrail, trackPointer } from './pointer-fx.ts';
@@ -45,6 +45,24 @@ interface Drag {
 }
 
 const SHAPES: ShapeKind[] = ['line', 'arrow', 'rect', 'ellipse'];
+
+/**
+ * A pen as the cursor, its tip on the hot spot. It leans right for a right-handed writer and
+ * left for a left-handed one; the white outline keeps it visible on dark slides.
+ */
+function penCursor(hand: Handedness): string {
+  const right = hand === 'right';
+  const [x, y] = right ? [5, 29] : [27, 29];
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'>` +
+    `<g transform='translate(${x} ${y}) rotate(${right ? 35 : -35})' stroke-linejoin='round'>` +
+    `<path d='M0 0L-3 -8V-27Q-3 -30 0 -30Q3 -30 3 -27V-8Z' fill='#263238' stroke='#fff' stroke-width='1.5'/>` +
+    `<path d='M-0.2 -0.6L-2.6 -7.4H2.6L0.2 -0.6Z' fill='#90a4ae'/>` +
+    `<path d='M0 0L-1.2 -3.4H1.2Z' fill='#111'/>` +
+    `<path d='M-3 -8H3' stroke='#fff' stroke-width='1'/>` +
+    `</g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, crosshair`;
+}
 
 export function isPointerTool(t: ToolId): t is PointerMode {
   return t === 'laser' || t === 'magnifier' || t === 'blur';
@@ -145,10 +163,11 @@ export class ToolController {
     this.schedule();
   }
 
-  private updateCursor(): void {
+  /** Show the cursor of the current tool (also after the writing hand changes). */
+  updateCursor(): void {
     const cursors: Partial<Record<ToolId, string>> = {
       pointer: this.linkHover ? 'pointer' : 'default',
-      pen: 'crosshair',
+      pen: penCursor(this.host.settings().handedness),
       highlighter: 'crosshair',
       line: 'crosshair',
       arrow: 'crosshair',

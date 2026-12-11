@@ -27,6 +27,7 @@ import {
   type NumericPointerKey,
   type PointerSettings,
   type Settings,
+  type Handedness,
   type Theme,
 } from '../ui/settings.ts';
 import { SlideView, type SlideContent } from '../ui/slide-view.ts';
@@ -1415,6 +1416,13 @@ export class PresenterApp {
     this.toolbar.sync();
   }
 
+  /** The pen cursor leans with the writing hand. */
+  private setHandedness(hand: Handedness): void {
+    this.s.handedness = hand;
+    this.persist();
+    this.tools.updateCursor();
+  }
+
   private undo(): void {
     if (this.tools.editing || this.tools.busy) return;
     const r = this.deck?.undo();
@@ -1672,6 +1680,13 @@ export class PresenterApp {
           },
           { label: 'Fill Rectangles and Ellipses', checked: this.s.fillShapes, action: () => this.toggleSetting('fillShapes') },
           { label: 'Pen Pressure Sensitivity', checked: this.s.pressure, action: () => this.toggleSetting('pressure') },
+          {
+            label: 'Writing Hand',
+            submenu: () => [
+              { label: 'Right-handed', radio: true, checked: this.s.handedness === 'right', action: () => this.setHandedness('right') },
+              { label: 'Left-handed', radio: true, checked: this.s.handedness === 'left', action: () => this.setHandedness('left') },
+            ],
+          },
           '-',
           { label: this.timer.running ? 'Pause Timer' : 'Start Timer', shortcut: 'F9', action: () => this.toggleTimer() },
           { label: 'Reset Timer', shortcut: 'Shift+F9', action: () => { this.timer.reset(); this.tick(); } },

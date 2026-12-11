@@ -55,7 +55,7 @@ The laser pointer with its trail.
 
 With the laser pointer selected, the toolbar **palette sets the laser colour** (your pen
 colour is not affected), including the custom colour picker, and the **size buttons**
-offer dots of 16, 26, 38 and 54 px. {kbd}`[` / {kbd}`]` or {kbd}`Ctrl` + mouse wheel step
+offer dots of 10, 16, 26, 38 and 54 px (10 px is the default). {kbd}`[` / {kbd}`]` or {kbd}`Ctrl` + mouse wheel step
 through these sizes and beyond, from 6 up to 160 px.
 
 ## Magnifier

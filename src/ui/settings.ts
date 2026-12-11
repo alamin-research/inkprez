@@ -11,13 +11,23 @@ export interface ToolStyle {
 
 /** Size presets per style, relative to sqrt(slide width * height). */
 export const SIZE_PRESETS: Record<StyleKey, number[]> = {
-  pen: [0.0024, 0.0041, 0.0064, 0.01],
+  pen: [0.0014, 0.0024, 0.0041, 0.0064, 0.01],
   highlighter: [0.018, 0.03, 0.046],
   shape: [0.0024, 0.0041, 0.0064, 0.01],
   text: [0.024, 0.032, 0.044, 0.062],
 };
 
 export type Theme = 'light' | 'dark';
+
+/** Writing hand: the pen cursor leans the way that hand holds a pen. */
+export type Handedness = 'right' | 'left';
+
+/**
+ * Bumped when a default changes in a way existing installs should pick up once (their stored
+ * value is replaced by the new default a single time; later choices are kept).
+ * 1: thinnest pen and smallest laser dot by default.
+ */
+export const DEFAULTS_VERSION = 1;
 
 /**
  * Presentation pointers. Sizes are pixels on the audience screen (a slide 1920 pixels wide is
@@ -39,7 +49,7 @@ export interface PointerSettings {
 export type PointerKey = keyof PointerSettings;
 
 /** Laser dot sizes offered in the toolbar (px). */
-export const LASER_SIZES = [16, 26, 38, 54];
+export const LASER_SIZES = [10, 16, 26, 38, 54];
 /** Magnifications offered in the toolbar. */
 export const ZOOM_STEPS = [1.5, 2, 3, 4];
 
@@ -78,6 +88,8 @@ function sanitizePointer(raw: unknown, d: PointerSettings): PointerSettings {
 export interface Settings {
   tool: ToolId;
   theme: Theme;
+  handedness: Handedness;
+  defaultsVersion: number;
   pointer: PointerSettings;
   styles: Record<StyleKey, ToolStyle>;
   palette: string[];
@@ -101,9 +113,11 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   tool: 'pen',
   theme: 'light',
+  handedness: 'right',
+  defaultsVersion: DEFAULTS_VERSION,
   pointer: {
     laserColor: '#ff1f1f',
-    laserSize: 26,
+    laserSize: LASER_SIZES[0],
     magnifierZoom: 2,
     magnifierSize: 420,
     blurSize: 380,
@@ -145,13 +159,21 @@ export function loadSettings(): Settings {
         const st = raw.styles?.[k];
         if (st && typeof st.color === 'string' && typeof st.size === 'number') styles[k] = { color: st.color, size: st.size };
       }
+      const pointer = sanitizePointer(raw.pointer, d.pointer);
+      const version = typeof raw.defaultsVersion === 'number' ? raw.defaultsVersion : 0;
+      if (version < 1) {
+        styles.pen = { ...styles.pen, size: d.styles.pen.size };
+        pointer.laserSize = d.pointer.laserSize;
+      }
       return {
         ...d,
         ...raw,
         styles,
         export: { ...d.export, ...(raw.export ?? {}) },
-        pointer: sanitizePointer(raw.pointer, d.pointer),
+        pointer,
         theme: raw.theme === 'dark' ? 'dark' : 'light',
+        handedness: raw.handedness === 'left' ? 'left' : 'right',
+        defaultsVersion: DEFAULTS_VERSION,
         palette: Array.isArray(raw.palette) && raw.palette.length ? raw.palette : d.palette,
         recent: Array.isArray(raw.recent) ? raw.recent.filter((r: unknown) => typeof r === 'string') : [],
       };

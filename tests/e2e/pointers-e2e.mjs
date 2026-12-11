@@ -121,7 +121,7 @@ try {
   step('laser colour and size from the toolbar');
   await page.keyboard.press('k');
   assert.equal(await page.locator('.toolbar .palette').isVisible(), true);
-  await page.locator('.toolbar .sizes .tb-btn').nth(3).click();
+  await page.locator('.toolbar .sizes .tb-btn').nth(4).click();
   assert.equal((await pointer(page)).laserSize, 54);
   await page.locator('.toolbar .swatch[data-color="#43a047"]').click();
   assert.equal((await pointer(page)).laserColor, '#43a047');
@@ -261,7 +261,7 @@ try {
   await shot(page, '08-pointer-settings');
   await page.getByRole('button', { name: 'Reset to Defaults' }).click();
   await page.locator('.pointer-settings').waitFor();
-  assert.deepEqual(await pointer(page), { laserColor: '#ff1f1f', laserSize: 26, magnifierZoom: 2, magnifierSize: 420, blurSize: 380, blurStrength: 10 });
+  assert.deepEqual(await pointer(page), { laserColor: '#ff1f1f', laserSize: 10, magnifierZoom: 2, magnifierSize: 420, blurSize: 380, blurStrength: 10 });
   await page.keyboard.press('Escape');
   await page.locator('.pointer-settings').waitFor({ state: 'detached' });
   assert.equal((await settings(page)).tool, 'blur');

@@ -19,7 +19,7 @@ The shortcuts dialog ({kbd}`F1`).
 | {kbd}`←` {kbd}`PgUp` {kbd}`Backspace` | Previous slide / overlay |
 | {kbd}`↓` / {kbd}`↑` | Next frame / previous frame (skip overlays) |
 | {kbd}`Home` / {kbd}`End` | First / last slide |
-| digits, then {kbd}`Enter` | Go to that slide ({kbd}`Backspace` corrects, {kbd}`Esc` cancels) |
+| slide number, e.g. {kbd}`5` or {kbd}`1` {kbd}`2` | Go to that slide: at once when no longer number fits the deck, otherwise after a short pause or on {kbd}`Enter` ({kbd}`Backspace` corrects, {kbd}`Esc` cancels) |
 | {kbd}`G` | Slide overview (arrows + {kbd}`Enter` to choose, {kbd}`Esc` to close) |
 | {kbd}`B` or {kbd}`.` | Black audience screen (toggle) |
 | {kbd}`W` or {kbd}`,` | White audience screen (toggle) |
@@ -27,7 +27,7 @@ The shortcuts dialog ({kbd}`F1`).
 | {kbd}`F9` / {kbd}`Shift+F9` | Start-pause / reset the timer |
 | {kbd}`F11` | Full screen presenter window (in the audience window: toggle its full screen) |
 | mouse wheel | Next / previous slide (over the current or next slide) |
-| {kbd}`Esc` | Pointer tool; pressed again: end black/white screen, then unfreeze |
+| {kbd}`Esc` | Pointer tool; pressed again: end black/white screen, then unfreeze, then end the presentation |
 
 Keys pressed in the audience window (for example by a clicker) act as if pressed in the
 presenter window.
