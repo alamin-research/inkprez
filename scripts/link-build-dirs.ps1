@@ -3,13 +3,13 @@
 # linked into the project with a directory junction. Safe to run repeatedly.
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\link-build-dirs.ps1
-#   powershell -ExecutionPolicy Bypass -File scripts\link-build-dirs.ps1 -BuildRoot D:\builds\inkbeam
+#   powershell -ExecutionPolicy Bypass -File scripts\link-build-dirs.ps1 -BuildRoot D:\builds\inkprez
 #
 # Not needed when the project lives in a normal (non-synced) folder.
 # NOTE: plain `npm install` replaces a junctioned node_modules with a real folder, so install
 # packages with scripts\install-deps.ps1 (npm run deps) instead.
 param(
-  [string]$BuildRoot = (Join-Path $env:LOCALAPPDATA 'InkBeam-build')
+  [string]$BuildRoot = (Join-Path $env:LOCALAPPDATA 'inkPrez-build')
 )
 
 $ErrorActionPreference = 'Stop'

@@ -3,8 +3,8 @@ import { basename } from '../core/util.ts';
 import { VideoLoadError } from '../core/video.ts';
 import type { DisplayInfo, FileDialogOptions, FileStat, Platform, WindowFrame } from './platform.ts';
 
-const CHANNEL = 'inkbeam-sync';
-const TEXT_PREFIX = 'inkbeam.file:';
+const CHANNEL = 'inkprez-sync';
+const TEXT_PREFIX = 'inkprez.file:';
 
 type Role = 'presenter' | 'audience';
 
@@ -120,7 +120,7 @@ export class BrowserPlatform implements Platform {
 
   async mediaFile(pdfPath: string, target: string): Promise<{ url: string; path: string }> {
     if (pdfPath.startsWith('local:')) {
-      throw new VideoLoadError('missing', `${basename(target)}: videos next to a PDF chosen from disk can only be played in the InkBeam app`);
+      throw new VideoLoadError('missing', `${basename(target)}: videos next to a PDF chosen from disk can only be played in the inkPrez app`);
     }
     const url = new URL(target.replace(/\\/g, '/'), new URL(pdfPath, location.href)).href;
     const res = await fetch(url, { method: 'HEAD' }).catch(() => null);
@@ -180,7 +180,7 @@ export class BrowserPlatform implements Platform {
     }
     const url = new URL(location.href);
     url.search = '?view=audience';
-    const w = window.open(url.href, 'inkbeam-audience', 'popup,width=960,height=540');
+    const w = window.open(url.href, 'inkprez-audience', 'popup,width=960,height=540');
     if (!w) throw new Error('The browser blocked the audience window (allow pop-ups for this page).');
     this.audienceWin = w;
     clearInterval(this.pollTimer);

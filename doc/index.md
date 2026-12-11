@@ -1,4 +1,4 @@
-# InkBeam
+# inkPrez
 
 ```{include} _include/intro.md
 ```

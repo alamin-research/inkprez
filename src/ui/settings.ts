@@ -151,7 +151,7 @@ export const DEFAULT_SETTINGS: Settings = {
   export: { ...DEFAULT_EXPORT_OPTIONS },
 };
 
-const KEY = 'inkbeam.settings.v1';
+const KEY = 'inkprez.settings.v1';
 
 export function loadSettings(): Settings {
   try {

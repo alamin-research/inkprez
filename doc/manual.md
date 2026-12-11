@@ -2,7 +2,7 @@
 orphan: true
 ---
 
-# InkBeam Manual
+# inkPrez Manual
 
 % Root of the PDF manual: each heading below becomes a part of the book, each page a
 % chapter. Used only by LaTeX builds (conf.py); the website starts at index.md. Keep the

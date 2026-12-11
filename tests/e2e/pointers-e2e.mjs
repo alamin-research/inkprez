@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const BASE = process.env.INKBEAM_URL ?? 'http://localhost:1420/';
+const BASE = process.env.INKPREZ_URL ?? 'http://localhost:1420/';
 const outDir = process.argv[2] ?? 'tests/out/pointers';
 mkdirSync(outDir, { recursive: true });
 
@@ -23,7 +23,7 @@ const watch = (page, name) => {
 const step = (msg) => console.log(`• ${msg}`);
 const shot = (page, name) => page.screenshot({ path: join(outDir, `${name}.png`) });
 
-const settings = (page) => page.evaluate(() => window.inkbeam.s);
+const settings = (page) => page.evaluate(() => window.inkprez.s);
 const pointer = async (page) => (await settings(page)).pointer;
 
 async function waitRendered(page, selector) {
@@ -114,7 +114,7 @@ try {
   await waitRendered(audience, '.audience-view .sv-base');
   const audW = await canvasWidth(audience, '.audience-view .sv-live');
   assert.equal(audW, 960, 'audience slide fills the 960 px wide window');
-  await page.waitForFunction((w) => window.inkbeam.audienceSlidePx === w, audW);
+  await page.waitForFunction((w) => window.inkprez.audienceSlidePx === w, audW);
   const preW = await canvasWidth(page, '.slide-view.current .sv-live');
 
   // ---- laser: colour and size ---------------------------------------------------------------
@@ -155,8 +155,8 @@ try {
   await lensNum.type('300');
   await lensNum.press('Enter');
   assert.equal((await pointer(page)).magnifierSize, 300);
-  assert.equal(await page.evaluate(() => window.inkbeam.jumpBuffer), '', 'digits in the field do not jump to a slide');
-  assert.equal(await page.evaluate(() => window.inkbeam.index), 0);
+  assert.equal(await page.evaluate(() => window.inkprez.jumpBuffer), '', 'digits in the field do not jump to a slide');
+  assert.equal(await page.evaluate(() => window.inkprez.index), 0);
   await lensNum.click();
   await lensNum.press('Control+a');
   await lensNum.type('5000');

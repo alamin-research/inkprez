@@ -1,6 +1,6 @@
 # Videos
 
-InkBeam plays the videos in a PDF on the slide itself. While you present, the video runs
+inkPrez plays the videos in a PDF on the slide itself. While you present, the video runs
 in the audience window in step with the presenter window, and you hear it once.
 
 ```{figure} ../screenshots/video.png
@@ -61,14 +61,14 @@ while you step through the overlays.
 
 ## Video formats
 
-InkBeam plays what Microsoft Edge plays:
+inkPrez plays what Microsoft Edge plays:
 
 - **MP4** with H.264 video and AAC sound, the most common format;
 - **WebM** (VP8, VP9 or AV1 video);
 - sound files: MP3, M4A, WAV, Ogg, Opus and FLAC.
 
 **AVI, WMV, MPEG-1/2 and FLV** files do not play, and neither do many MKV files.
-InkBeam then shows a message and the control bar reads *format not supported*. In the
+inkPrez then shows a message and the control bar reads *format not supported*. In the
 desktop app, the message has an **Open in video player** button that opens the file in
 your usual video player. Converting the video to MP4 is the better fix. With
 [FFmpeg](https://ffmpeg.org):
@@ -83,9 +83,9 @@ Videos are either **embedded** in the PDF (media9 with `addresource`, LibreOffic
 Impress) or **linked** (`\movie`, `run:` links). Embedded videos always come with the
 PDF.
 
-For a linked video, InkBeam uses the path written in the PDF. A relative path such as
+For a linked video, inkPrez uses the path written in the PDF. A relative path such as
 `clip.mp4` or `videos/clip.mp4` is relative to the folder of the PDF. If the file is not
-there, InkBeam looks for a file with the same name next to the PDF. So keep the videos
+there, inkPrez looks for a file with the same name next to the PDF. So keep the videos
 next to the PDF (or in a subfolder) and copy them together with the PDF to the
 presentation computer. If a file is missing, a message names it and the control bar
 reads *file not found*. The slide still shows its picture.
@@ -97,7 +97,7 @@ PDF, and linked videos play if the files are also next to the new PDF.
 
 ## Putting videos into Beamer slides
 
-InkBeam understands the usual ways of putting a video into a PDF:
+inkPrez understands the usual ways of putting a video into a PDF:
 
 | LaTeX | What the PDF contains | Video file |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ frame of the video or a title card.
 \end{frame}
 ```
 
-InkBeam uses these options of `\movie`: `autostart`, `loop` (and `palindrome`, played as
+inkPrez uses these options of `\movie`: `autostart`, `loop` (and `palindrome`, played as
 a loop), `start=5s` and `duration=10s`. `showcontrols` makes no difference, because the
 presenter window always has its control bar. With a `label`, buttons can control the
 video:
@@ -170,15 +170,15 @@ web open in the web browser.
 ]{\includegraphics[width=8cm]{poster.png}}{VPlayer.swf}
 ```
 
-`addresource` embeds the video, so the PDF is all you need to copy. InkBeam reads `source`,
+`addresource` embeds the video, so the PDF is all you need to copy. inkPrez reads `source`,
 `loop` and `autoPlay` from the `flashvars`. The video starts by itself when both
 `activate=pageopen` (or `pagevisible`) and `autoPlay=true` are given. `VPlayer.swf` is
-the Flash player that comes with media9; InkBeam does not use it, but media9 needs it.
+the Flash player that comes with media9; inkPrez does not use it, but media9 needs it.
 
 ### LibreOffice Impress
 
 Videos in a LibreOffice Impress presentation are kept when it is exported as PDF, and
-InkBeam plays them.
+inkPrez plays them.
 
 ## Before the talk
 

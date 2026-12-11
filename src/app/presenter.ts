@@ -1,7 +1,7 @@
 import pkg from '../../package.json';
 import { Deck, type DeckChange, type UndoResult } from '../core/deck.ts';
 import { computeFrames, detectNotesMode, frameRange, itemsOf, notesRegion, slideRegion, visibleItems } from '../core/frames.ts';
-import { parseSidecar, serializeDeck, sidecarPathFor, type SidecarInfo } from '../core/sidecar.ts';
+import { legacySidecarPathFor, parseSidecar, serializeDeck, sidecarPathFor, type SidecarInfo } from '../core/sidecar.ts';
 import type { AudienceView, PresenterMessage, SyncMessage } from '../core/sync.ts';
 import { TEXT_FONT_URL } from '../core/text.ts';
 import type { BlankPattern, NotesMode, NotesSetting, OwnedItem, PointerMode, PointerState, Rect, ScreenMode, Slide, ToolId } from '../core/types.ts';
@@ -220,7 +220,7 @@ export class PresenterApp {
       refreshDisplays: () => void this.refreshDisplays(),
     });
     // Menu bar = title bar: logo, menus, document title (drag area), theme switch, window buttons.
-    const brand = h('div', { class: 'brand' }, h('img', { src: 'logo.svg', alt: '', draggable: 'false' }), h('span', null, 'InkBeam'));
+    const brand = h('div', { class: 'brand' }, h('img', { src: 'logo.svg', alt: '', draggable: 'false' }), h('span', null, 'inkPrez'));
     this.titleText = h('div', { class: 'titlebar-title' });
     this.themeBtn = titlebarButton('tb-theme', '', '', () => this.setTheme(this.s.theme === 'light' ? 'dark' : 'light'));
     const frame = this.p.windowFrame;
@@ -267,7 +267,7 @@ export class PresenterApp {
       'div',
       { class: 'welcome' },
       h('img', { class: 'welcome-logo', src: 'logo.svg', alt: '' }),
-      h('h1', null, 'InkBeam'),
+      h('h1', null, 'inkPrez'),
       h('p', { class: 'tagline' }, 'Present LaTeX Beamer slides on two screens and annotate them live.'),
       h('div', { class: 'welcome-actions' }, h('button', { class: 'btn primary big', onclick: () => void this.openPdf() }, h('span', { html: icons.open }), 'Open PDF…')),
       this.recentList,
@@ -421,27 +421,36 @@ export class PresenterApp {
 
   private async setDocument(path: string, bytes: Uint8Array, doc: PdfDoc, stat: FileStat | null): Promise<void> {
     const sidecar = sidecarPathFor(path);
+    let loadedSidecar = sidecar;
     let text: string | null = null;
     try {
       text = await this.p.readTextFile(sidecar);
     } catch {
       text = null;
     }
+    if (text === null) {
+      loadedSidecar = legacySidecarPathFor(path);
+      try {
+        text = await this.p.readTextFile(loadedSidecar);
+      } catch {
+        text = null;
+      }
+    }
     let slides: Slide[] | null = null;
     let notesSetting: NotesSetting = this.s.notesDefault;
     const warnings: string[] = [];
-    let resave = false;
+    let resave = text !== null && loadedSidecar !== sidecar;
     if (text !== null) {
       try {
         const r = parseSidecar(text, doc.numPages, doc.fingerprint);
         slides = r.slides;
         if (r.notesMode) notesSetting = r.notesMode;
         warnings.push(...r.warnings);
-        resave = r.warnings.length > 0;
-        if (r.lossy) await this.p.writeTextFile(sidecar + '.bak', text).catch(() => {});
+        resave ||= r.warnings.length > 0;
+        if (r.lossy) await this.p.writeTextFile(loadedSidecar + '.bak', text).catch(() => {});
       } catch (e) {
-        await this.p.writeTextFile(sidecar + '.bak', text).catch(() => {});
-        warnings.push(`The annotation file could not be read (${errorText(e)}). A copy was kept as ${basename(sidecar)}.bak.`);
+        await this.p.writeTextFile(loadedSidecar + '.bak', text).catch(() => {});
+        warnings.push(`The annotation file could not be read (${errorText(e)}). A copy was kept as ${basename(loadedSidecar)}.bak.`);
       }
     }
 
@@ -594,7 +603,7 @@ export class PresenterApp {
 
   private sidecarInfo(): SidecarInfo {
     return {
-      generator: `InkBeam ${APP_VERSION}`,
+      generator: `inkPrez ${APP_VERSION}`,
       pdfFile: basename(this.pdfPath ?? 'document.pdf'),
       pages: this.doc?.numPages ?? 0,
       fingerprint: this.doc?.fingerprint ?? null,
@@ -669,7 +678,7 @@ export class PresenterApp {
     const out = await this.p.saveFileDialog({
       title: 'Save Annotations As',
       defaultPath: this.sidecarPath ?? undefined,
-      filters: [{ name: 'InkBeam annotations', extensions: ['json'] }],
+      filters: [{ name: 'inkPrez annotations', extensions: ['json'] }],
     });
     if (!out) return;
     this.sidecarPath = out;
@@ -682,7 +691,7 @@ export class PresenterApp {
     if (!doc) return;
     file ??= (await this.p.openFileDialog({
       title: 'Load Annotations',
-      filters: [{ name: 'InkBeam annotations', extensions: ['json'] }],
+      filters: [{ name: 'inkPrez annotations', extensions: ['json'] }],
       defaultPath: this.pdfPath ? dirname(this.pdfPath) : undefined,
     })) ?? undefined;
     if (!file) return;
@@ -765,7 +774,7 @@ export class PresenterApp {
         labels: doc.labels,
         fontBytes: await this.loadFontBytes(),
         options: opts,
-        producer: `InkBeam ${APP_VERSION}`,
+        producer: `inkPrez ${APP_VERSION}`,
       });
       await this.p.writeFile(out, res.bytes);
       busy.close();
@@ -1037,7 +1046,7 @@ export class PresenterApp {
   private updateTitle(): void {
     const name = this.pdfPath ? basename(this.pdfPath) : null;
     const dirty = this.saveState === 'dirty' || this.saveState === 'error';
-    this.p.setTitle(name ? `${dirty ? '● ' : ''}${name} — InkBeam` : 'InkBeam');
+    this.p.setTitle(name ? `${dirty ? '● ' : ''}${name} — inkPrez` : 'inkPrez');
     this.titleText.textContent = name ? `${dirty ? '● ' : ''}${name}` : '';
     this.titleText.title = this.pdfPath ?? '';
   }
@@ -1721,9 +1730,9 @@ export class PresenterApp {
         label: 'Help',
         items: () => [
           { label: 'Keyboard Shortcuts', shortcut: 'F1', action: () => void showShortcuts() },
-          { label: 'InkBeam Manual (PDF)', enabled: !!this.manualFile, action: () => void this.openManual() },
+          { label: 'inkPrez Manual (PDF)', enabled: !!this.manualFile, action: () => void this.openManual() },
           '-',
-          { label: 'About InkBeam', action: () => void showAbout(APP_VERSION) },
+          { label: 'About inkPrez', action: () => void showAbout(APP_VERSION) },
         ],
       },
     ];

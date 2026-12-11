@@ -1,19 +1,19 @@
 # Saving and exporting
 
-InkBeam never changes your PDF. Annotations live in a separate **annotation file**, and
+inkPrez never changes your PDF. Annotations live in a separate **annotation file**, and
 a new PDF with the annotations burnt in is written only when you ask for it.
 
 ## Automatic saving
 
-For `talk.pdf`, the annotations are kept in **`talk.inkbeam.json`** in the same folder.
+For `talk.pdf`, the annotations are kept in **`talk.inkprez.json`** in the same folder.
 The file is written about a second after every change: ink, typed notes, whiteboards
 and the Beamer notes layout. It is written safely (to a temporary file that then
 replaces the old one), so a crash cannot leave half a file behind. No file is created
 until there is something to save.
 
 The status bar shows the state: *✓ Annotations saved*, *● Unsaved changes*, *Saving…* or
-*⚠ Not saved*. {kbd}`Ctrl+S` (**File → Save Annotations**) saves at once. Closing InkBeam
-or opening another PDF saves first; if saving fails, InkBeam asks before closing.
+*⚠ Not saved*. {kbd}`Ctrl+S` (**File → Save Annotations**) saves at once. Closing inkPrez
+or opening another PDF saves first; if saving fails, inkPrez asks before closing.
 
 When you open the PDF again, its annotation file is loaded automatically.
 
@@ -27,11 +27,11 @@ When you open the PDF again, its annotation file is loaded automatically.
 
 ### When the PDF changes
 
-Recompiling the slides changes the PDF. InkBeam reloads it (see
+Recompiling the slides changes the PDF. inkPrez reloads it (see
 {doc}`presenting`) and keeps the annotations **by page number**: the ink of page 7 stays
 on page 7. A message tells you when the PDF has a different number of pages than when the
 annotations were made. If some annotated pages no longer exist, their annotations are
-left out, and the previous annotation file is kept as `talk.inkbeam.json.bak`. The same
+left out, and the previous annotation file is kept as `talk.inkprez.json.bak`. The same
 happens with an annotation file that cannot be read.
 
 :::{tip}
@@ -70,7 +70,7 @@ Remove the beamer notes half
 : For PDFs with notes on a second screen: crops every page to the slide half.
 
 Options that do not apply to the document (for example handouts for a PDF without
-overlays) are greyed out. InkBeam remembers your choices.
+overlays) are greyed out. inkPrez remembers your choices.
 
 Then choose the file name. The suggestion is `talk_annotated.pdf` (or
 `talk_handout.pdf` for handouts) next to the original. Saving over the original PDF is

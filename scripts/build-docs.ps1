@@ -4,10 +4,10 @@
 #   npm run docs:html   HTML site only
 #   npm run docs:pdf    PDF manual only (LaTeX)
 # The Python environment and the output stay outside the (Box-synced) project folder:
-#   %LOCALAPPDATA%\InkBeam-build\docs-venv                     Sphinx + MyST + Read the Docs theme
-#   %LOCALAPPDATA%\InkBeam-build\docs-html                     the site (open index.html)
-#   %LOCALAPPDATA%\InkBeam-build\docs-pdf\InkBeam-Manual.pdf   the PDF manual
-# Every build starts from scratch. Set INKBEAM_BUILD_ROOT to use a different folder.
+#   %LOCALAPPDATA%\inkPrez-build\docs-venv                     Sphinx + MyST + Read the Docs theme
+#   %LOCALAPPDATA%\inkPrez-build\docs-html                     the site (open index.html)
+#   %LOCALAPPDATA%\inkPrez-build\docs-pdf\inkPrez-Manual.pdf   the PDF manual
+# Every build starts from scratch. Set INKPREZ_BUILD_ROOT to use a different folder.
 # Needs Python 3.13 or newer on PATH (Sphinx 9.2, see doc\requirements.txt), and for the PDF
 # a TeX distribution with XeLaTeX, latexmk and the GNU FreeFont fonts (TeX Live or MiKTeX).
 param(
@@ -16,7 +16,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$buildRoot = if ($env:INKBEAM_BUILD_ROOT) { $env:INKBEAM_BUILD_ROOT } else { Join-Path $env:LOCALAPPDATA 'InkBeam-build' }
+$buildRoot = if ($env:INKPREZ_BUILD_ROOT) { $env:INKPREZ_BUILD_ROOT } else { Join-Path $env:LOCALAPPDATA 'inkPrez-build' }
 $venv = Join-Path $buildRoot 'docs-venv'
 $py = Join-Path $venv 'Scripts\python.exe'
 $doc = Join-Path $root 'doc'
@@ -61,13 +61,13 @@ if ($Format -ne 'html') {
   Push-Location $latex
   try {
     # Sphinx writes a latexmkrc that runs XeLaTeX (doc\conf.py: latex_engine).
-    & latexmk -pdfxe -interaction=nonstopmode -halt-on-error -file-line-error InkBeam-Manual.tex > latexmk-output.txt
+    & latexmk -pdfxe -interaction=nonstopmode -halt-on-error -file-line-error inkPrez-Manual.tex > latexmk-output.txt
     if ($LASTEXITCODE -ne 0) {
       Get-Content latexmk-output.txt -Tail 40 | Write-Host
-      throw "LaTeX could not build the PDF manual (exit code $LASTEXITCODE); see $latex\InkBeam-Manual.log"
+      throw "LaTeX could not build the PDF manual (exit code $LASTEXITCODE); see $latex\inkPrez-Manual.log"
     }
     # A glyph missing from the fonts is only a log message in XeLaTeX: treat it as an error.
-    $missing = Select-String -Path InkBeam-Manual.log -Pattern 'Missing character' -Encoding utf8
+    $missing = Select-String -Path inkPrez-Manual.log -Pattern 'Missing character' -Encoding utf8
     if ($missing) {
       $missing | Select-Object -First 10 | ForEach-Object { Write-Host $_.Line }
       throw 'The PDF manual uses characters its fonts do not have (see above).'
@@ -76,6 +76,6 @@ if ($Format -ne 'html') {
     Pop-Location
   }
   New-Item -ItemType Directory -Force $pdfDir | Out-Null
-  Copy-Item (Join-Path $latex 'InkBeam-Manual.pdf') $pdfDir
-  Write-Host "PDF manual: $pdfDir\InkBeam-Manual.pdf"
+  Copy-Item (Join-Path $latex 'inkPrez-Manual.pdf') $pdfDir
+  Write-Host "PDF manual: $pdfDir\inkPrez-Manual.pdf"
 }

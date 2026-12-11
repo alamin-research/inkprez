@@ -76,7 +76,7 @@ async function pageCount(bytes: Uint8Array): Promise<number> {
 
   // Sidecar round trip.
   const json = serializeDeck(s, { generator: 'test', pdfFile: 'demo-overlays.pdf', pages: 12, fingerprint: 'abc', labels, notesMode: 'auto' });
-  fs.writeFileSync(path.join(outDir, 'overlays.inkbeam.json'), json);
+  fs.writeFileSync(path.join(outDir, 'overlays.inkprez.json'), json);
   const back = parseSidecar(json, 12, 'abc');
   assert.equal(back.slides.length, 13);
   assert.equal(back.slides[5].source.kind, 'blank');
@@ -87,6 +87,8 @@ async function pageCount(bytes: Uint8Array): Promise<number> {
   assert.ok(a0.pts.every((v, i) => Math.abs(v - b0.pts[i]) <= 0.006), 'points survive the round trip');
   assert.deepEqual(back.slides[0].items[1], s[0].items[1]);
   assert.equal(back.warnings.length, 0);
+  const legacy = parseSidecar(json.replace('inkprez-annotations', 'inkbeam-annotations'), 12, 'abc');
+  assert.equal(legacy.slides.length, 13, 'previously named sidecars remain readable');
   const fewer = parseSidecar(json, 10, 'zzz');
   assert.equal(fewer.slides.length, 11);
   assert.equal(fewer.warnings.length, 1, 'page-count warning (dropped pages 11-12 had no annotations)');

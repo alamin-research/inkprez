@@ -15,7 +15,7 @@ From top to bottom: title bar with menus, toolbar, the slides, status bar.
 :class: screenshot
 ```
 
-InkBeam draws its own title bar, so the menus, the name of the open PDF and the window
+inkPrez draws its own title bar, so the menus, the name of the open PDF and the window
 buttons share one compact line:
 
 - **File, Edit, View, Tools, Help** - the menus. {kbd}`Alt` plus the first letter opens a
@@ -63,7 +63,7 @@ Hover over any button to see what it does and its keyboard shortcut.
 - **Notes** (bottom right) shows the Beamer notes page (for PDFs with notes on a second
   screen) and a box for typed notes. See {doc}`notes`.
 
-Drag the splitters between the panels to change their sizes; InkBeam remembers them.
+Drag the splitters between the panels to change their sizes; inkPrez remembers them.
 
 ## Status bar
 
@@ -88,5 +88,5 @@ Drag the splitters between the panels to change their sizes; InkBeam remembers t
 
 ## Start screen
 
-Without an open PDF, InkBeam shows the start screen with **Open PDF…** and the most
+Without an open PDF, inkPrez shows the start screen with **Open PDF…** and the most
 recent files. You can also drop a PDF anywhere on the window.

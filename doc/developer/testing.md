@@ -65,7 +65,7 @@ npm run app:build
 node tests/e2e/app-e2e.mjs
 ```
 
-`app-e2e.mjs` starts the built `InkBeam.exe` with WebView2's remote debugging port and
+`app-e2e.mjs` starts the built `inkPrez.exe` with WebView2's remote debugging port and
 connects to it. It opens a PDF from the command line (path with spaces), checks the
 undecorated main window and the window buttons, writes an annotation file, presents in
 the real audience window, exports a PDF through the Rust file commands, checks automatic

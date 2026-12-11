@@ -4,11 +4,11 @@
 #   npm run deps                          # install everything from package.json
 #   npm run deps -- -D some-package       # add a dependency (all args go to `npm install`)
 #
-# The build root defaults to %LOCALAPPDATA%\InkBeam-build; set INKBEAM_BUILD_ROOT to change it.
+# The build root defaults to %LOCALAPPDATA%\inkPrez-build; set INKPREZ_BUILD_ROOT to change it.
 # No param() block on purpose: every argument (including ones like -D) is passed to npm as is.
 
 $ErrorActionPreference = 'Stop'
-$BuildRoot = if ($env:INKBEAM_BUILD_ROOT) { $env:INKBEAM_BUILD_ROOT } else { Join-Path $env:LOCALAPPDATA 'InkBeam-build' }
+$BuildRoot = if ($env:INKPREZ_BUILD_ROOT) { $env:INKPREZ_BUILD_ROOT } else { Join-Path $env:LOCALAPPDATA 'inkPrez-build' }
 $NpmArgs = @($args)
 $project = Split-Path -Parent $PSScriptRoot
 & (Join-Path $PSScriptRoot 'link-build-dirs.ps1') -BuildRoot $BuildRoot

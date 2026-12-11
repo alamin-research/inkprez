@@ -36,7 +36,7 @@ const mimeTypes: Record<string, string> = {
 
 function runtimeAssets(): Plugin {
   return {
-    name: 'inkbeam-runtime-assets',
+    name: 'inkprez-runtime-assets',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = decodeURIComponent((req.url ?? '').split('?')[0]).replace(/^\//, '');

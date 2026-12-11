@@ -3,7 +3,7 @@
 ## Start and stop
 
 Press {kbd}`F5`, click **Present** in the toolbar, or choose **View → Start
-Presentation**. InkBeam opens the **audience window** and starts the timer. Press
+Presentation**. inkPrez opens the **audience window** and starts the timer. Press
 {kbd}`F5` again (or **Stop**) to close it. Closing the audience window directly also ends
 the presentation. When the presentation ends, the timer stops and goes back to zero, and
 a message tells you how long the talk took.
@@ -51,7 +51,7 @@ window has the focus are passed on to the presenter window.
 ### Frames and overlays
 
 Beamer turns one frame with `\pause`, `\only<2>` or `\item<3->` into several PDF pages,
-one per *overlay*. InkBeam groups these pages into frames using the PDF page labels
+one per *overlay*. inkPrez groups these pages into frames using the PDF page labels
 that Beamer writes (all overlays of a frame share the frame number as label). The status
 bar shows *Frame 4/7 · overlay 2/3*, and the **Next** panel tells you whether the next
 page is another overlay of the same frame or the next frame.
@@ -110,8 +110,8 @@ turns orange when 85 % of the time is used and red when the time is up.
 
 ## Recompiling during a talk
 
-InkBeam watches the open PDF. When LaTeX writes a new version (for example with
-`latexmk -pvc`), InkBeam waits until the file is complete, reloads it and stays on the
+inkPrez watches the open PDF. When LaTeX writes a new version (for example with
+`latexmk -pvc`), inkPrez waits until the file is complete, reloads it and stays on the
 same slide. The annotations stay with their page numbers. Use **File → Reload PDF**
 ({kbd}`Ctrl+R`) to reload by hand, and untick **File → Reload Automatically When the
 PDF Changes** to turn the watching off.

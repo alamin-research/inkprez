@@ -1471,7 +1471,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "inkbeam"
+name = "inkprez"
 version = "0.5.0"
 dependencies = [
  "percent-encoding",

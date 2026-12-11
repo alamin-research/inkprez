@@ -2,7 +2,7 @@
  * Text annotations use DejaVu Sans both on screen (CSS @font-face) and in exported PDFs
  * (embedded), so layout constants are shared here to keep the two identical.
  */
-export const TEXT_FONT_FAMILY = 'InkBeam DejaVu Sans';
+export const TEXT_FONT_FAMILY = 'inkPrez DejaVu Sans';
 export const TEXT_FONT_URL = 'fonts/DejaVuSans.ttf';
 /** hhea ascender / descender of DejaVu Sans (1901 / 483 at 2048 units per em). */
 export const TEXT_ASCENT = 1901 / 2048;

@@ -1,7 +1,7 @@
 # Notes
 
-InkBeam supports two kinds of speaker notes: notes written in the LaTeX source with
-Beamer's `\note`, and notes typed in InkBeam itself.
+inkPrez supports two kinds of speaker notes: notes written in the LaTeX source with
+Beamer's `\note`, and notes typed in inkPrez itself.
 
 ## Beamer notes on a second screen
 
@@ -18,7 +18,7 @@ wide:
 \end{frame}
 ```
 
-InkBeam detects such PDFs automatically (their pages are much wider than tall). The
+inkPrez detects such PDFs automatically (their pages are much wider than tall). The
 **audience sees only the slide half**; the presenter window shows the notes half in the
 **Notes** panel, and the current and next slide panels show the slide half only.
 Annotations are made on the slide half.
@@ -43,7 +43,7 @@ If the notes are placed differently, choose the layout under **View → Beamer N
 The choice is stored in the annotation file of the PDF, so it is used again next time.
 
 With notes on a second screen, Beamer's page labels do not tell overlays apart reliably.
-InkBeam therefore groups overlays into frames by comparing the notes text of consecutive
+inkPrez therefore groups overlays into frames by comparing the notes text of consecutive
 pages instead (see {doc}`../reference/beamer-tips`).
 
 ## Typed notes

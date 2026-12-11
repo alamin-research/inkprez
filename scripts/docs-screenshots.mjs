@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = process.env.INKBEAM_URL ?? 'http://localhost:1420/';
+const BASE = process.env.INKPREZ_URL ?? 'http://localhost:1420/';
 const out = join(root, 'doc', 'screenshots');
 mkdirSync(out, { recursive: true });
 
@@ -121,7 +121,7 @@ try {
   const [audience] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('F5')]);
   await audience.setViewportSize({ width: 960, height: 540 });
   await waitRendered(audience, '.audience-view .sv-base');
-  await page.waitForFunction(() => window.inkbeam.audienceSlidePx === 960);
+  await page.waitForFunction(() => window.inkprez.audienceSlidePx === 960);
   await page.waitForTimeout(400);
   await shot(audience, 'audience');
 
@@ -212,7 +212,7 @@ try {
   await page.keyboard.press('Escape'); // pointer tool: a click plays the video
   {
     const c = await page.evaluate(() => {
-      const app = window.inkbeam;
+      const app = window.inkprez;
       const css = app.current.pageRectToCss(app.videos.specs[0].rect);
       const b = app.current.base.getBoundingClientRect();
       return { x: b.left + css.left + css.width / 2, y: b.top + css.top + css.height / 2, bottom: b.top + css.top + css.height };

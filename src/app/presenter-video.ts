@@ -290,7 +290,7 @@ export class PresenterVideos {
     } else if (failure.kind === 'format') {
       const canOpen = p.kind === 'tauri' && spec.source.kind === 'file' && pdfPath;
       const target = spec.source.kind === 'file' ? spec.source.target : '';
-      toast(`${spec.name} cannot be played in InkBeam: its video format is not supported. MP4 (H.264) and WebM videos play on the slide.`, {
+      toast(`${spec.name} cannot be played in inkPrez: its video format is not supported. MP4 (H.264) and WebM videos play on the slide.`, {
         kind: 'error',
         timeout: 12000,
         actions: canOpen

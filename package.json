@@ -1,5 +1,5 @@
 {
-  "name": "inkbeam",
+  "name": "inkprez",
   "private": true,
   "version": "0.5.0",
   "description": "Dual-screen presenter for LaTeX Beamer PDFs with live ink annotations.",

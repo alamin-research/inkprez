@@ -72,7 +72,7 @@ writeBmp(
   57,
   `<rect width="150" height="57" fill="#ffffff"/>
    <image href="${logoData}" x="8" y="9" width="39" height="39"/>
-   <text x="54" y="35" ${font} font-size="17" font-weight="700" fill="#1c2230">InkBeam</text>`,
+   <text x="54" y="35" ${font} font-size="17" font-weight="700" fill="#1c2230">inkPrez</text>`,
 );
 
 // Left panel of the welcome and finish pages.
@@ -87,7 +87,7 @@ writeBmp(
    <circle cx="150" cy="292" r="74" fill="#ffffff" opacity="0.07"/>
    <circle cx="14" cy="18" r="46" fill="#ffffff" opacity="0.06"/>
    <image href="${logoData}" x="30" y="46" width="104" height="104"/>
-   <text x="82" y="186" ${font} font-size="22" font-weight="700" fill="#ffffff" text-anchor="middle">InkBeam</text>
+   <text x="82" y="186" ${font} font-size="22" font-weight="700" fill="#ffffff" text-anchor="middle">inkPrez</text>
    <text x="82" y="210" ${font} font-size="11" fill="#e8ecff" text-anchor="middle">Beamer presenter</text>
    <text x="82" y="225" ${font} font-size="11" fill="#e8ecff" text-anchor="middle">with live annotations</text>`,
 );

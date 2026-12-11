@@ -403,7 +403,7 @@ export async function exportAnnotatedPdf(input: ExportInput): Promise<ExportResu
     doc.catalog.set(PDFName.of('PageLabels'), doc.context.obj({ Nums: nums as never }));
   }
 
-  doc.setProducer(input.producer ?? 'InkBeam');
+  doc.setProducer(input.producer ?? 'inkPrez');
   doc.setModificationDate(new Date());
   const bytes = await doc.save({ useObjectStreams: true });
   return { bytes, pageCount: plan.length, annotatedPages: annotated, warnings };

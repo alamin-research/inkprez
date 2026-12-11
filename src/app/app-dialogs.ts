@@ -256,15 +256,15 @@ export async function showAbout(version: string): Promise<void> {
     h(
       'div',
       null,
-      h('h2', null, 'InkBeam ', h('small', null, version)),
+      h('h2', null, 'inkPrez ', h('small', null, version)),
       h('p', null, 'Dual-screen presenter for LaTeX Beamer PDFs with live ink annotations, whiteboard slides and annotated-PDF export.'),
       h(
         'p',
         { class: 'credits' },
         'Built with Tauri, pdf.js (Apache-2.0), pdf-lib (MIT), perfect-freehand (MIT) and the DejaVu fonts (free license). ',
-        'Annotations are stored next to the PDF as <name>.inkbeam.json.',
+        'Annotations are stored next to the PDF as <name>.inkprez.json.',
       ),
     ),
   );
-  await showModal({ title: 'About InkBeam', body, width: 560, buttons: [{ label: 'Close', value: 'ok', primary: true }] });
+  await showModal({ title: 'About inkPrez', body, width: 560, buttons: [{ label: 'Close', value: 'ok', primary: true }] });
 }

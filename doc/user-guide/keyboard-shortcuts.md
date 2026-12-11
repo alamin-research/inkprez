@@ -1,6 +1,6 @@
 # Keyboard shortcuts
 
-Press {kbd}`F1` (**Help → Keyboard Shortcuts**) in InkBeam to see the most important
+Press {kbd}`F1` (**Help → Keyboard Shortcuts**) in inkPrez to see the most important
 shortcuts. This page lists all of them.
 
 ```{figure} ../screenshots/shortcuts.png

@@ -1,4 +1,4 @@
-// InkBeam desktop shell: windows, file access and a few OS integrations for the web UI.
+// inkPrez desktop shell: windows, file access and a few OS integrations for the web UI.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::{Path, PathBuf};
@@ -57,7 +57,7 @@ fn atomic_write(path: &Path, data: &[u8]) -> Result<(), String> {
     let shown = path.display().to_string();
     let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let name = path.file_name().ok_or_else(|| describe(&shown, "invalid file name"))?.to_string_lossy();
-    let tmp = dir.join(format!(".{name}.inkbeam-tmp"));
+    let tmp = dir.join(format!(".{name}.inkprez-tmp"));
     std::fs::write(&tmp, data).map_err(|e| describe(&shown, e))?;
     if let Err(rename_err) = std::fs::rename(&tmp, path) {
         let _ = std::fs::remove_file(&tmp);
@@ -170,7 +170,7 @@ async fn allow_media(app: tauri::AppHandle, path: String) -> Result<Option<Strin
 /// The PDF manual installed with the app, if there is one.
 #[tauri::command]
 fn manual_path(app: tauri::AppHandle) -> Option<String> {
-    let path = app.path().resource_dir().ok()?.join("InkBeam Manual.pdf");
+    let path = app.path().resource_dir().ok()?.join("inkPrez Manual.pdf");
     path.is_file().then(|| plain_path(&path))
 }
 
@@ -233,5 +233,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running InkBeam");
+        .expect("error while running inkPrez");
 }

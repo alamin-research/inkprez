@@ -63,12 +63,12 @@ export class AudienceApp {
       'div',
       { class: 'audience-waiting' },
       h('img', { src: 'logo.svg', alt: '' }),
-      h('div', null, 'InkBeam'),
+      h('div', null, 'inkPrez'),
       h('small', null, 'Waiting for the presenter…'),
     );
     this.root = h('div', { class: 'app audience' }, this.sv.el, this.cover, this.waiting);
     mount.append(this.root);
-    this.p.setTitle('InkBeam — Audience');
+    this.p.setTitle('inkPrez — Audience');
     this.wireInput();
   }
 

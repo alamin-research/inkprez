@@ -1,7 +1,7 @@
 # The annotation file
 
-For a PDF `talk.pdf`, InkBeam stores annotations, typed notes and whiteboard pages in
-**`talk.inkbeam.json`** in the same folder. It is plain UTF-8 JSON, laid out with one
+For a PDF `talk.pdf`, inkPrez stores annotations, typed notes and whiteboard pages in
+**`talk.inkprez.json`** in the same folder. It is plain UTF-8 JSON, laid out with one
 block per slide and one line per annotation, so it is readable and works well with
 version control (`git diff` shows which slides changed).
 
@@ -9,9 +9,9 @@ version control (`git diff` shows which slides changed).
 
 ```json
 {
-  "format": "inkbeam-annotations",
+  "format": "inkprez-annotations",
   "version": 1,
-  "generator": "InkBeam 0.2.0",
+  "generator": "inkPrez 0.2.0",
   "saved": "2026-12-10T19:06:41.512Z",
   "pdf": {
     "file": "talk.pdf",
@@ -49,9 +49,9 @@ version control (`git diff` shows which slides changed).
 
 | Field | Meaning |
 | --- | --- |
-| `format` | Always `"inkbeam-annotations"`. |
-| `version` | Format version, currently `1`. InkBeam refuses files from a newer version. |
-| `generator` | The InkBeam version that wrote the file (informational). |
+| `format` | Always `"inkprez-annotations"`. |
+| `version` | Format version, currently `1`. inkPrez refuses files from a newer version. |
+| `generator` | The inkPrez version that wrote the file (informational). |
 | `saved` | Time of saving, ISO 8601 UTC (informational). |
 | `pdf.file` | File name of the PDF (informational). |
 | `pdf.pages` | Number of pages of the PDF when the annotations were saved. |
@@ -113,9 +113,9 @@ shapes, a line `width` and an `opacity` (0-1).
 
 When a PDF is opened, the annotations are placed **by page number**. This keeps them in
 place when the PDF is recompiled without changing the page sequence. If the page count
-differs, InkBeam says so; annotations of pages that no longer exist are left out and the
-previous file is kept as `talk.inkbeam.json.bak`. A file that cannot be read at all is
-also kept as `.bak`, and InkBeam starts without annotations.
+differs, inkPrez says so; annotations of pages that no longer exist are left out and the
+previous file is kept as `talk.inkprez.json.bak`. A file that cannot be read at all is
+also kept as `.bak`, and inkPrez starts without annotations.
 
 Invalid items (for example a stroke without points) are skipped, colours that are not
 `#rrggbb` become black, and sizes are limited to sensible ranges. The file can therefore

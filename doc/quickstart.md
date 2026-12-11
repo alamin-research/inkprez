@@ -4,12 +4,12 @@ This page takes you from a compiled Beamer PDF to an annotated PDF in five steps
 
 ## 1. Open the slides
 
-Start InkBeam and click **Open PDF…**, press {kbd}`Ctrl+O`, or drag the PDF onto the
+Start inkPrez and click **Open PDF…**, press {kbd}`Ctrl+O`, or drag the PDF onto the
 window. Recently used files are listed on the start screen and under
 **File → Open Recent**.
 
 ```{figure} screenshots/welcome.png
-:alt: InkBeam start screen with the Open PDF button
+:alt: inkPrez start screen with the Open PDF button
 :width: 90%
 
 The start screen.
@@ -65,7 +65,7 @@ The blur pointer as the audience sees it.
 ## 5. Save and export
 
 There is nothing to save by hand: the annotations are written to
-`<name>.inkbeam.json` next to the PDF a moment after every change ({kbd}`Ctrl+S` saves
+`<name>.inkprez.json` next to the PDF a moment after every change ({kbd}`Ctrl+S` saves
 immediately). Open the PDF again later and the annotations are back.
 
 To hand out the annotated slides, choose **File → Save PDF with Annotations…**

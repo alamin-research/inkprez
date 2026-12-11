@@ -9,7 +9,7 @@ import { basename, dirname, joinPath } from '../core/util.ts';
 import { VideoLoadError, isAbsolutePath } from '../core/video.ts';
 import type { DisplayInfo, FileDialogOptions, FileStat, Platform, WindowFrame } from './platform.ts';
 
-const EVENT = 'inkbeam-sync';
+const EVENT = 'inkprez-sync';
 const AUDIENCE = 'audience';
 const MAIN = 'main';
 
@@ -179,7 +179,7 @@ export class TauriPlatform implements Platform {
     if (!w) {
       w = new WebviewWindow(AUDIENCE, {
         url: 'index.html?view=audience',
-        title: 'InkBeam — Audience',
+        title: 'inkPrez — Audience',
         width: 960,
         height: 540,
         visible: false,

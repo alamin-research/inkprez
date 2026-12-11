@@ -83,7 +83,7 @@ With **Select & move** ({kbd}`V`):
 ## Undo and redo
 
 {kbd}`Ctrl+Z` undoes and {kbd}`Ctrl+Y` (or {kbd}`Ctrl+Shift+Z`) redoes, across all
-slides: if the change was on another slide, InkBeam shows that slide. The **Edit** menu
+slides: if the change was on another slide, inkPrez shows that slide. The **Edit** menu
 names the step that will be undone. Undo covers drawing, erasing, moving, deleting,
 clearing and inserting or deleting whiteboards.
 
@@ -94,7 +94,7 @@ Both can be undone.
 ## Whiteboard slides
 
 {kbd}`Ctrl+M` (or the **+** page icon) inserts a blank page after the current slide (if
-the pointer or a presentation pointer was selected, InkBeam switches to the pen). It has the size of your slides and a **plain, grid, ruled or dotted**
+the pointer or a presentation pointer was selected, inkPrez switches to the pen). It has the size of your slides and a **plain, grid, ruled or dotted**
 background (**Edit → Whiteboard Background**; the choice also becomes the default for
 new whiteboards). Whiteboards are saved in the annotation file and can be included in the
 exported PDF. **Edit → Delete Whiteboard Slide** removes the current whiteboard.
@@ -116,6 +116,6 @@ overlay hides the ink of the later ones. Export uses the same rule (see
 
 ## Pens, tablets and touch screens
 
-InkBeam uses Windows pointer input, so mice, pens (Wacom, Surface Pen, ...) and touch
+inkPrez uses Windows pointer input, so mice, pens (Wacom, Surface Pen, ...) and touch
 all work. When a pen touches the screen while a finger or palm is already drawing, the
 pen wins and the touch stroke is dropped (palm rejection). The eraser end of a pen erases.

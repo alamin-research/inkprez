@@ -2,7 +2,7 @@
 
 ## Light and dark theme
 
-InkBeam starts with a **light theme**. To switch:
+inkPrez starts with a **light theme**. To switch:
 
 - click the **moon** button in the title bar (it becomes a **sun** in the dark theme), or
 - choose **View → Theme → Light** or **Dark**.
@@ -25,9 +25,9 @@ The presenter window has no separate Windows title bar: its title bar is the men
 the menu bar to minimize, maximize/restore or close it, drag the bar to move the window
 and the edges to resize it.
 
-## What InkBeam remembers
+## What inkPrez remembers
 
-These settings are saved automatically and restored the next time InkBeam starts:
+These settings are saved automatically and restored the next time inkPrez starts:
 
 | Setting | Where to change it |
 | --- | --- |
@@ -50,8 +50,8 @@ annotations and typed notes - are stored in that PDF's annotation file instead.
 
 ### Resetting all settings
 
-The settings are stored in InkBeam's WebView2 profile in
-`%LOCALAPPDATA%\app.inkbeam.presenter`. To start from scratch, close InkBeam and
+The settings are stored in inkPrez's WebView2 profile in
+`%LOCALAPPDATA%\app.inkprez.presenter`. To start from scratch, close inkPrez and
 delete that folder (or uninstall with *delete the application data* ticked). Annotation
 files are not affected. To reset only the pointers, use **Reset to Defaults** in
 **Tools → Pointer Settings…**.

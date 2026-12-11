@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const BASE = process.env.INKBEAM_URL ?? 'http://localhost:1420/';
+const BASE = process.env.INKPREZ_URL ?? 'http://localhost:1420/';
 const outDir = process.argv[2] ?? 'tests/out/video';
 mkdirSync(outDir, { recursive: true });
 
@@ -51,12 +51,12 @@ async function waitVideo(page, view, test, what, timeout = 8000) {
 /** Centre of a page rectangle on the presenter screen. */
 const centre = (page, rect) =>
   page.evaluate((r) => {
-    const app = window.inkbeam;
+    const app = window.inkprez;
     const css = app.current.pageRectToCss(r);
     const b = app.current.base.getBoundingClientRect();
     return { x: b.left + css.left + css.width / 2, y: b.top + css.top + css.height / 2 };
   }, rect);
-const videoRect = (page) => page.evaluate(() => window.inkbeam.videos.specs[0].rect);
+const videoRect = (page) => page.evaluate(() => window.inkprez.videos.specs[0].rect);
 const clickVideo = async (page) => {
   const c = await centre(page, await videoRect(page));
   await page.mouse.click(c.x, c.y);
@@ -65,7 +65,7 @@ const clickVideo = async (page) => {
 async function gotoPage(page, n) {
   await page.keyboard.type(String(n));
   await page.keyboard.press('Enter');
-  await page.waitForFunction((k) => window.inkbeam.index === k - 1, n);
+  await page.waitForFunction((k) => window.inkprez.index === k - 1, n);
 }
 
 const timerText = (page) => page.locator('.st-elapsed').textContent();
@@ -204,7 +204,7 @@ try {
   pv = await waitVideo(page, P, (x) => !x.paused && x.shown, 'autostart on arrival');
   await waitVideo(audience, A, (x) => !x.paused && x.shown, 'audience autostarts too');
   assert.equal(await page.evaluate(() => document.querySelector('.slide-view.current video').loop), true, 'loops');
-  const links = await page.evaluate(() => window.inkbeam.videos.links);
+  const links = await page.evaluate(() => window.inkprez.videos.links);
   assert.deepEqual(
     links.map((l) => l.op),
     ['pause', 'resume', 'stop'],
@@ -226,7 +226,7 @@ try {
   await page.evaluate(() => (document.querySelector('.slide-view.current video').dataset.mark = 'same'));
   const before = (await videos(page, P))[0].time;
   await page.keyboard.press('ArrowRight');
-  await page.waitForFunction(() => window.inkbeam.index === 4);
+  await page.waitForFunction(() => window.inkprez.index === 4);
   assert.equal(await page.evaluate(() => document.querySelector('.slide-view.current video')?.dataset.mark), 'same', 'same video element');
   pv = (await videos(page, P))[0];
   assert.ok(!pv.paused && pv.time >= before, `continues: ${before} -> ${pv.time}`);
@@ -277,7 +277,7 @@ try {
   await clickVideo(page);
   await waitVideo(audience, A, (x) => !x.paused, 'playing');
   await page.keyboard.press('ArrowLeft');
-  await page.waitForFunction(() => window.inkbeam.index === 0);
+  await page.waitForFunction(() => window.inkprez.index === 0);
   assert.equal((await videos(page, P)).length, 0, 'no video on the title page');
   await audience.waitForFunction(() => !document.querySelector('.audience-view video'));
 
@@ -297,25 +297,25 @@ try {
 
   step('closing the audience window itself also ends the presentation');
   const [aud2] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('F5')]);
-  await page.waitForFunction(() => window.inkbeam.presenting);
+  await page.waitForFunction(() => window.inkprez.presenting);
   await pause(1200);
   assert.notEqual(await timerText(page), '00:00');
   await aud2.close();
-  await page.waitForFunction(() => !window.inkbeam.presenting, null, { timeout: 5000 });
+  await page.waitForFunction(() => !window.inkprez.presenting, null, { timeout: 5000 });
   assert.equal(await timerText(page), '00:00');
 
   step('a rehearsal with F9 does not count: the talk is timed from zero');
-  const elapsed = () => page.evaluate(() => window.inkbeam.timer.elapsed());
+  const elapsed = () => page.evaluate(() => window.inkprez.timer.elapsed());
   await page.keyboard.press('F9');
   await pause(1200);
   assert.ok((await elapsed()) > 1000, 'F9 runs the timer outside a presentation');
   const [aud3] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('F5')]);
-  await page.waitForFunction(() => window.inkbeam.presenting);
+  await page.waitForFunction(() => window.inkprez.presenting);
   const atStart = await elapsed();
   assert.ok(atStart < 800, `timed from zero (${Math.round(atStart)} ms)`);
   await Promise.all([aud3.waitForEvent('close'), page.keyboard.press('F5')]);
-  await page.waitForFunction(() => !window.inkbeam.presenting);
-  assert.equal(await page.evaluate(() => window.inkbeam.timer.running), false);
+  await page.waitForFunction(() => !window.inkprez.presenting);
+  assert.equal(await page.evaluate(() => window.inkprez.timer.running), false);
   assert.equal(await timerText(page), '00:00');
 
   console.log(`\nAll video and timer checks passed. Screenshots in ${outDir}`);

@@ -7,13 +7,13 @@ The installer is not code-signed, so SmartScreen does not know it yet. Click
 **More info → Run anyway**. Verify the file with `SHA256SUMS.txt` first if you received it
 by e-mail or from a shared folder (see {doc}`installation`).
 
-**InkBeam does not start, or the window stays empty.**
-InkBeam needs the Microsoft Edge WebView2 runtime. Install the *Evergreen Bootstrapper*
-from Microsoft's WebView2 page, or run the InkBeam installer again with an internet
+**inkPrez does not start, or the window stays empty.**
+inkPrez needs the Microsoft Edge WebView2 runtime. Install the *Evergreen Bootstrapper*
+from Microsoft's WebView2 page, or run the inkPrez installer again with an internet
 connection; it installs WebView2 when it is missing.
 
 **The window is off-screen** (for example after disconnecting a monitor).
-Click InkBeam in the taskbar and press {kbd}`Win+↑` to maximize it, or {kbd}`Win+Shift+←`
+Click inkPrez in the taskbar and press {kbd}`Win+↑` to maximize it, or {kbd}`Win+Shift+←`
 / {kbd}`Win+Shift+→` to move it to another display.
 
 ## Presenting
@@ -22,7 +22,7 @@ Click InkBeam in the taskbar and press {kbd}`Win+↑` to maximize it, or {kbd}`W
 
 **The audience view opens in a window instead of on the projector.**
 Windows must use *Extend these displays* (press {kbd}`Win+P` → **Extend**). With
-*Duplicate*, there is only one display and InkBeam opens a window. Check
+*Duplicate*, there is only one display and inkPrez opens a window. Check
 the screen list next to the **Present** button (or **View → Audience Display**): if
 *In a window* is selected, choose the projector. You can
 always drag the window to the projector and double-click it for full screen.
@@ -33,7 +33,7 @@ Choose the right one in the screen list next to the **Present** button (or under
 choice is remembered.
 
 **My clicker does not work.**
-Clickers act like a keyboard (usually {kbd}`PgDn`/{kbd}`PgUp`). Make sure an InkBeam window
+Clickers act like a keyboard (usually {kbd}`PgDn`/{kbd}`PgUp`). Make sure an inkPrez window
 has the focus: click the presenter or the audience window once. Keys typed into the
 notes box go to the text; press {kbd}`Esc` to leave it.
 
@@ -46,7 +46,7 @@ The audience screen may be **frozen** ({kbd}`F`) or black/white ({kbd}`B`/{kbd}`
 badge on the presenter slide shows this. Press the key again, or {kbd}`Esc` a few times.
 
 **The slides look blurry for a moment.**
-After a resize or a jump, InkBeam shows the previous image until the new one is rendered
+After a resize or a jump, inkPrez shows the previous image until the new one is rendered
 at full resolution, which takes a fraction of a second for complex pages.
 
 **The magnifier is not sharp at high zoom.**
@@ -67,7 +67,7 @@ video, or press {kbd}`Alt+P`. Videos start by themselves only during a presentat
 to the PDF's folder) or next to the PDF. Copy the video files together with the PDF. See
 {doc}`user-guide/videos`.
 
-**"… cannot be played in InkBeam: its video format is not supported".** InkBeam plays
+**"… cannot be played in inkPrez: its video format is not supported".** inkPrez plays
 MP4 (H.264) and WebM videos. Convert the video to MP4 (see {doc}`user-guide/videos`). In
 the desktop app, **Open in video player** in the message plays the file in your usual
 player.
@@ -92,23 +92,23 @@ Annotations follow page numbers. If you inserted or removed pages before annotat
 slides, the ink moves along. Use {kbd}`Ctrl+Z` immediately if it happened during the
 talk, or edit the page numbers in the annotation file (see
 {doc}`reference/annotation-file`). When pages were removed, the previous annotations
-are in `<name>.inkbeam.json.bak`.
+are in `<name>.inkprez.json.bak`.
 
 **Annotations of a PDF are not loaded.**
 The annotation file must be in the same folder and have the same name as the PDF, with
-`.inkbeam.json` instead of `.pdf`. Use **File → Load Annotations…** to load a file with
+`.inkprez.json` instead of `.pdf`. Use **File → Load Annotations…** to load a file with
 another name.
 
 **The exported PDF shows the ink twice.**
 It was exported over the original PDF, and that PDF is now opened together with its
 annotation file. Restore the original PDF (recompile it) or delete or rename
-`<name>.inkbeam.json`.
+`<name>.inkprez.json`.
 
 **Text annotations are missing in the exported PDF.**
-InkBeam shows a warning when the annotation font could not be loaded. Restart InkBeam
+inkPrez shows a warning when the annotation font could not be loaded. Restart inkPrez
 and export again.
 
 ## Reporting a problem
 
-Note the InkBeam version (**Help → About InkBeam**), what you did and what happened.
-A small PDF that shows the problem, together with its `.inkbeam.json` file, helps a lot.
+Note the inkPrez version (**Help → About inkPrez**), what you did and what happened.
+A small PDF that shows the problem, together with its `.inkprez.json` file, helps a lot.

@@ -52,7 +52,7 @@ async function boot(): Promise<void> {
   } else {
     const app = new PresenterApp(platform, mount);
     await app.init();
-    (window as unknown as { inkbeam: PresenterApp }).inkbeam = app; // handy for debugging and UI tests
+    (window as unknown as { inkprez: PresenterApp }).inkprez = app; // handy for debugging and UI tests
   }
 }
 

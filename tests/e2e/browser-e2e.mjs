@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const BASE = process.env.INKBEAM_URL ?? 'http://localhost:1420/';
+const BASE = process.env.INKPREZ_URL ?? 'http://localhost:1420/';
 const outDir = process.argv[2] ?? 'tests/out/e2e';
 mkdirSync(outDir, { recursive: true });
 
@@ -64,7 +64,7 @@ async function draw(page, points, selector = '.slide-view.current .sv-live') {
 
 const deckState = (page) =>
   page.evaluate(() => {
-    const app = window.inkbeam;
+    const app = window.inkprez;
     return {
       index: app.index,
       frames: app.frameOf,
@@ -95,9 +95,9 @@ try {
   await draw(page, [[0.2, 0.75], [0.3, 0.7], [0.4, 0.78], [0.5, 0.72]]);
   st = await deckState(page);
   assert.deepEqual(st.slides[0].items, ['stroke:pen']);
-  await page.waitForFunction(() => localStorage.getItem('inkbeam.file:/tests/decks/demo-overlays.inkbeam.json')?.includes('"stroke"'), null, { timeout: 5000 });
-  const sidecar = await page.evaluate(() => localStorage.getItem('inkbeam.file:/tests/decks/demo-overlays.inkbeam.json'));
-  assert.match(sidecar, /"format": "inkbeam-annotations"/);
+  await page.waitForFunction(() => localStorage.getItem('inkprez.file:/tests/decks/demo-overlays.inkprez.json')?.includes('"stroke"'), null, { timeout: 5000 });
+  const sidecar = await page.evaluate(() => localStorage.getItem('inkprez.file:/tests/decks/demo-overlays.inkprez.json'));
+  assert.match(sidecar, /"format": "inkprez-annotations"/);
 
   // ---- present: audience window ---------------------------------------------------------
   step('start presentation (F5) -> audience window');
@@ -119,7 +119,7 @@ try {
   await page.keyboard.press('ArrowRight');
   await waitCounter(page, '3 / 12');
   assert.match(await page.locator('.st-frame').textContent(), /Frame 2\/7 · overlay 2\/3/);
-  const carried = await page.evaluate(() => window.inkbeam.contentFor(2).items.length);
+  const carried = await page.evaluate(() => window.inkprez.contentFor(2).items.length);
   assert.equal(carried, 1, 'highlight from overlay 1 visible on overlay 2');
   await page.waitForTimeout(400);
   await shot(page, '03-presenter-overlay2');
@@ -146,7 +146,7 @@ try {
   await page.locator('.text-editor').waitFor({ state: 'detached' });
   st = await deckState(page);
   assert.deepEqual(st.slides[5].items, ['text']);
-  assert.equal(await page.evaluate(() => window.inkbeam.deck.slides[5].items[0].text), 'Grüße ∑ αβ', 'typed text kept intact');
+  assert.equal(await page.evaluate(() => window.inkprez.deck.slides[5].items[0].text), 'Grüße ∑ αβ', 'typed text kept intact');
 
   // ---- shapes, undo / redo -------------------------------------------------------------------
   step('arrow + rectangle, undo/redo');
@@ -243,7 +243,7 @@ try {
   await page.goto(`${BASE}?open=/tests/decks/demo-notes.pdf`);
   await waitCounter(page, '1 / 5');
   await waitRendered(page);
-  await page.waitForFunction(() => window.inkbeam.notesKeys !== null, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.inkprez.notesKeys !== null, null, { timeout: 15000 });
   st = await deckState(page);
   assert.equal(st.notesMode, 'right');
   assert.deepEqual(st.frames, [0, 1, 1, 2, 3], 'frames from notes text');

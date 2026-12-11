@@ -1,6 +1,6 @@
 # Presentation pointers
 
-InkBeam has three pointers for drawing attention to part of a slide without writing on
+inkPrez has three pointers for drawing attention to part of a slide without writing on
 it. They appear on the presenter slide **and** on the audience screen, follow the mouse
 (or pen) over the current slide and disappear when the pointer leaves it. They never
 change the annotations.
@@ -28,7 +28,7 @@ presenter slide the pointer covers the same part of the slide, so it looks
 proportionally smaller or larger there.
 
 The audience window reports its size when it opens. Until then (or when you are not
-presenting) InkBeam assumes a slide 1920 pixels wide, a typical full-HD projector.
+presenting) inkPrez assumes a slide 1920 pixels wide, a typical full-HD projector.
 
 ```{figure} ../screenshots/presenter-blur.png
 :alt: Presenter view with the blur pointer: the slide is blurred except a circle around a red ellipse

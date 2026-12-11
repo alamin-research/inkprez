@@ -14,7 +14,7 @@ doc/
   introduction.md       first chapter of the PDF manual
   _include/intro.md     the introduction, shared by index.md and introduction.md
   installation.md, quickstart.md, troubleshooting.md, changelog.md
-  user-guide/           using InkBeam
+  user-guide/           using inkPrez
   reference/            annotation file format, Beamer tips
   developer/            architecture, building, testing, releasing, this page
   screenshots/          screenshots, generated from the app (npm run docs:screenshots)
@@ -31,13 +31,13 @@ npm run docs:pdf      # the PDF manual only
 ```
 
 `scripts/build-docs.ps1` creates a Python environment in
-`%LOCALAPPDATA%\InkBeam-build\docs-venv` (once), installs `doc/requirements.txt` and
+`%LOCALAPPDATA%\inkPrez-build\docs-venv` (once), installs `doc/requirements.txt` and
 runs Sphinx with warnings treated as errors, like Read the Docs. Every build starts from
 scratch. The results are written outside the project, so that synced project folders
 stay small:
 
-- the website: `%LOCALAPPDATA%\InkBeam-build\docs-html\index.html`;
-- the PDF manual: `%LOCALAPPDATA%\InkBeam-build\docs-pdf\InkBeam-Manual.pdf`.
+- the website: `%LOCALAPPDATA%\inkPrez-build\docs-html\index.html`;
+- the PDF manual: `%LOCALAPPDATA%\inkPrez-build\docs-pdf\inkPrez-Manual.pdf`.
 
 Without the script:
 
@@ -45,7 +45,7 @@ Without the script:
 python -m pip install -r doc/requirements.txt
 python -m sphinx -W -b html doc doc/_build/html
 python -m sphinx -W -b latex doc doc/_build/latex
-cd doc/_build/latex; latexmk -pdfxe InkBeam-Manual.tex
+cd doc/_build/latex; latexmk -pdfxe inkPrez-Manual.tex
 ```
 
 ## The PDF manual

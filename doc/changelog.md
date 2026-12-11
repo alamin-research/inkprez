@@ -2,6 +2,9 @@
 
 ## 0.5.0 - 2026-12-11
 
+- **New name:** the application, executable, installer, manual, settings namespace and
+  annotation format now use **inkPrez**. Existing annotation sidecars are migrated to
+  `.inkprez.json` automatically when opened.
 - **Choose the audience screen from the toolbar:** a screen list next to the **Present**
   button picks the display for the audience view, useful with several projectors or
   monitors. It lists the connected displays (the presenter's own cannot be chosen) and
@@ -59,9 +62,9 @@
 
 - **PDF manual**, built with LaTeX (XeLaTeX): `npm run docs:pdf`. Read the Docs offers it
   as a download.
-- The installer installs the manual next to the program: **Help → InkBeam Manual (PDF)**
+- The installer installs the manual next to the program: **Help → inkPrez Manual (PDF)**
   and a Start menu entry open it. `npm run installer` also places it in the `Installer`
-  folder as `InkBeam_<version>_Manual.pdf`.
+  folder as `inkPrez_<version>_Manual.pdf`.
 - New page {doc}`user-guide/videos`.
 
 ### Development
@@ -100,12 +103,12 @@
 
 - This documentation (Sphinx, Read the Docs), with screenshots generated from the app.
 - `npm run installer` places the Windows installer and `SHA256SUMS.txt` in the
-  **`Installer`** folder; the installer wizard got InkBeam artwork.
+  **`Installer`** folder; the installer wizard got inkPrez artwork.
 
 ### Fixes
 
 - When a recompiled PDF has fewer pages and annotations have to be dropped, the previous
-  annotations are now kept in `<name>.inkbeam.json.bak` (this already happened when
+  annotations are now kept in `<name>.inkprez.json.bak` (this already happened when
   opening a PDF, not when it was reloaded automatically).
 - Freezing the audience screen no longer leaves the pointer (laser dot, magnifier lens or
   blur) on the frozen picture.
@@ -130,7 +133,7 @@ First release.
   line, arrow, rectangle, ellipse; select, move, copy and paste; undo/redo; whiteboard
   slides; typed notes per slide.
 - Laser pointer, black/white screen, freeze, slide overview.
-- Automatic saving to `<name>.inkbeam.json`; automatic reload when the PDF is
+- Automatic saving to `<name>.inkprez.json`; automatic reload when the PDF is
   recompiled.
 - **Save PDF with Annotations** with vector ink, embedded text font, handout mode,
   whiteboards, notes as comments and cropping of the notes half.

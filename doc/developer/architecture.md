@@ -1,6 +1,6 @@
 # Architecture
 
-InkBeam is a [Tauri 2](https://tauri.app) application: a small Rust executable hosts the
+inkPrez is a [Tauri 2](https://tauri.app) application: a small Rust executable hosts the
 user interface, which is written in TypeScript and runs in Microsoft Edge WebView2.
 
 | Part | Technology |

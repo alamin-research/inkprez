@@ -21,7 +21,7 @@ npm run deps         # install the npm packages (see "Cloud-synced folders" belo
 npm run dev          # web UI in a browser: http://localhost:1420/
 npm run app:dev      # the desktop app with hot reload
 npm run typecheck    # TypeScript type check
-npm run app:build    # release build: InkBeam.exe and the NSIS installer
+npm run app:build    # release build: inkPrez.exe and the NSIS installer
 npm run installer    # PDF manual + release build with the manual, into Installer/
 npm run icons        # regenerate icons and installer images from public/logo.svg
 npm run docs         # build this documentation, website and PDF (see Documentation)
@@ -31,9 +31,9 @@ npm test             # unit tests
 
 `npm run app:build` writes:
 
-- `src-tauri/target/release/InkBeam.exe` - the program (portable: it runs on its own if
+- `src-tauri/target/release/inkPrez.exe` - the program (portable: it runs on its own if
   WebView2 is installed);
-- `src-tauri/target/release/bundle/nsis/InkBeam_<version>_x64-setup.exe` - the installer.
+- `src-tauri/target/release/bundle/nsis/inkPrez_<version>_x64-setup.exe` - the installer.
 
 The first release build compiles all Rust dependencies and takes a few minutes; later
 builds are much faster. The Tauri CLI downloads NSIS on its first bundling run.
@@ -57,8 +57,8 @@ pop-ups for `localhost` to present.
 The project folder may live in a synced folder (it does on the author's machine, in
 Box Drive). To keep tens of thousands of build files out of the sync,
 `node_modules`, `dist` and `src-tauri/target` are **directory junctions** into
-`%LOCALAPPDATA%\InkBeam-build` (created by `npm run link-build-dirs`; set
-`INKBEAM_BUILD_ROOT` to use another folder). The documentation build also keeps its
+`%LOCALAPPDATA%\inkPrez-build` (created by `npm run link-build-dirs`; set
+`INKPREZ_BUILD_ROOT` to use another folder). The documentation build also keeps its
 Python environment and output there.
 
 :::{warning}

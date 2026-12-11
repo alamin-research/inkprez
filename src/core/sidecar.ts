@@ -3,16 +3,23 @@ import type { BlankPattern, Item, NotesSetting, ShapeKind, Slide } from './types
 import { isHexColor, r2, stripExtension, uid } from './util.ts';
 
 /**
- * The annotation sidecar: a JSON file next to the PDF ("talk.pdf" -> "talk.inkbeam.json")
+ * The annotation sidecar: a JSON file next to the PDF ("talk.pdf" -> "talk.inkprez.json")
  * holding, slide by slide, the ink annotations, typed notes and inserted whiteboards.
  * The PDF itself is never modified; "Save PDF with Annotations" writes a new file.
  */
-export const SIDECAR_FORMAT = 'inkbeam-annotations';
+export const SIDECAR_FORMAT = 'inkprez-annotations';
 export const SIDECAR_VERSION = 1;
-export const SIDECAR_SUFFIX = '.inkbeam.json';
+export const SIDECAR_SUFFIX = '.inkprez.json';
+const LEGACY_SIDECAR_FORMAT = 'inkbeam-annotations';
+const LEGACY_SIDECAR_SUFFIX = '.inkbeam.json';
 
 export function sidecarPathFor(pdfPath: string): string {
   return stripExtension(pdfPath) + SIDECAR_SUFFIX;
+}
+
+/** Previous product-name sidecar, read only so existing annotations migrate safely. */
+export function legacySidecarPathFor(pdfPath: string): string {
+  return stripExtension(pdfPath) + LEGACY_SIDECAR_SUFFIX;
 }
 
 export interface SidecarInfo {
@@ -157,8 +164,8 @@ export function parseSidecar(text: string, numPages: number, fingerprint: string
   } catch (e) {
     throw new Error(`The annotation file is not valid JSON (${(e as Error).message}).`);
   }
-  if (!data || typeof data !== 'object' || data.format !== SIDECAR_FORMAT) {
-    throw new Error('This is not an InkBeam annotation file.');
+  if (!data || typeof data !== 'object' || (data.format !== SIDECAR_FORMAT && data.format !== LEGACY_SIDECAR_FORMAT)) {
+    throw new Error('This is not an inkPrez annotation file.');
   }
   if (typeof data.version !== 'number' || data.version > SIDECAR_VERSION) {
     throw new Error(`The annotation file uses format version ${String(data.version)}, which is newer than this app supports.`);

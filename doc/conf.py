@@ -1,13 +1,13 @@
-# Sphinx configuration of the InkBeam documentation: HTML (Read the Docs) and the PDF manual
+# Sphinx configuration of the inkPrez documentation: HTML (Read the Docs) and the PDF manual
 # (LaTeX). Built by Read the Docs (../.readthedocs.yaml) or locally with `npm run docs`.
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-project = 'InkBeam'
-author = 'InkBeam contributors'
-copyright = '2026, InkBeam contributors'
+project = 'inkPrez'
+author = 'inkPrez contributors'
+copyright = '2026, inkPrez contributors'
 release = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))['version']
 version = '.'.join(release.split('.')[:2])
 
@@ -22,8 +22,8 @@ exclude_patterns = ['_build', '_include', 'Thumbs.db', '.DS_Store', 'README.md']
 templates_path = []
 
 html_theme = 'sphinx_rtd_theme'
-html_title = f'InkBeam {release} documentation'
-html_short_title = 'InkBeam'
+html_title = f'inkPrez {release} documentation'
+html_short_title = 'inkPrez'
 html_logo = '../public/logo.svg'
 html_favicon = '../public/logo.svg'
 html_static_path = ['_static']
@@ -36,11 +36,11 @@ html_theme_options = {
 html_show_sourcelink = False
 
 # ---- PDF manual (LaTeX, XeLaTeX) -----------------------------------------------------------
-# npm run docs:pdf builds it; the Windows installer ships it as "InkBeam Manual.pdf".
+# npm run docs:pdf builds it; the Windows installer ships it as "inkPrez Manual.pdf".
 # The book starts at manual.md: one part per group of pages, one chapter per page, and the
 # introduction (the website's start page) as the first chapter.
 latex_engine = 'xelatex'
-latex_documents = [('manual', 'InkBeam-Manual.tex', 'InkBeam Manual', author, 'manual')]
+latex_documents = [('manual', 'inkPrez-Manual.tex', 'inkPrez Manual', author, 'manual')]
 latex_toplevel_sectioning = 'part'
 latex_logo = '../src-tauri/icons/128x128@2x.png'
 latex_show_urls = 'footnote'
@@ -67,10 +67,10 @@ latex_elements = {
 \setmainfont{FreeSerif}[Extension=.otf, UprightFont=*, ItalicFont=*Italic, BoldFont=*Bold, BoldItalicFont=*BoldItalic]
 \setsansfont{FreeSans}[Extension=.otf, UprightFont=*, ItalicFont=*Oblique, BoldFont=*Bold, BoldItalicFont=*BoldOblique]
 \setmonofont{FreeMono}[Extension=.otf, UprightFont=*, ItalicFont=*Oblique, BoldFont=*Bold, BoldItalicFont=*BoldOblique, Scale=0.95]
-\newfontfamily\InkBeamSymbols{FreeSerif}[Extension=.otf, UprightFont=*, ItalicFont=*, BoldFont=*, BoldItalicFont=*]
+\newfontfamily\inkPrezSymbols{FreeSerif}[Extension=.otf, UprightFont=*, ItalicFont=*, BoldFont=*, BoldItalicFont=*]
 \usepackage{newunicodechar}
-\newunicodechar{●}{{\InkBeamSymbols\symbol{9679}}}
-\newunicodechar{⚠}{{\InkBeamSymbols\symbol{9888}}}
+\newunicodechar{●}{{\inkPrezSymbols\symbol{9679}}}
+\newunicodechar{⚠}{{\inkPrezSymbols\symbol{9888}}}
 ''',
     'sphinxsetup': ', '.join([
         'TitleColor={RGB}{35,70,214}',

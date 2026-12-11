@@ -15,7 +15,7 @@ Object.defineProperty(globalThis, 'localStorage', {
     clear: () => store.clear(),
   },
 });
-const KEY = 'inkbeam.settings.v1';
+const KEY = 'inkprez.settings.v1';
 const stored = (value: unknown) => store.set(KEY, typeof value === 'string' ? value : JSON.stringify(value));
 
 // clampPointer: range, step, non-finite input
