@@ -1755,6 +1755,15 @@ export class PresenterApp {
     this.root.style.setProperty('--next-ratio', String(this.s.nextRatio));
   }
 
+  /** Go to the slide number typed so far (1-based, clamped to the deck). */
+  private commitJump(): void {
+    clearTimeout(this.jumpTimer);
+    const n = Number(this.jumpBuffer);
+    this.jumpBuffer = '';
+    if (n >= 1) this.goto(n - 1, true);
+    this.updateStatus();
+  }
+
   /** Keyboard handling shared by the presenter window and keys forwarded from the audience. */
   handleKey(k: KeyInfo): boolean {
     const ctrl = k.ctrl || k.meta;
@@ -1824,13 +1833,16 @@ export class PresenterApp {
     if (!this.deck) return false;
 
     if (/^[0-9]$/.test(key)) {
-      this.jumpBuffer = (this.jumpBuffer + key).slice(-4);
+      // PowerPoint-style: typing a slide number jumps there. The jump happens at once when no
+      // further digit could name a slide (e.g. "5" in a 40-page deck waits, "5" in a 12-page
+      // deck goes), otherwise after a short pause; Enter jumps immediately.
+      this.jumpBuffer = (this.jumpBuffer + key).replace(/^0+/, '').slice(-4);
       clearTimeout(this.jumpTimer);
-      this.jumpTimer = window.setTimeout(() => {
-        this.jumpBuffer = '';
+      if (this.jumpBuffer && Number(this.jumpBuffer) * 10 > this.deck.length) this.commitJump();
+      else {
+        this.jumpTimer = window.setTimeout(() => this.commitJump(), 900);
         this.updateStatus();
-      }, 2500);
-      this.updateStatus();
+      }
       return true;
     }
     switch (key) {
@@ -1840,12 +1852,8 @@ export class PresenterApp {
         this.next();
         return true;
       case 'Enter':
-        if (this.jumpBuffer) {
-          const n = Number(this.jumpBuffer);
-          this.jumpBuffer = '';
-          this.goto(n - 1, true);
-          this.updateStatus();
-        } else this.next();
+        if (this.jumpBuffer) this.commitJump();
+        else this.next();
         return true;
       case 'ArrowLeft':
       case 'PageUp':
@@ -1854,6 +1862,8 @@ export class PresenterApp {
       case 'Backspace':
         if (this.jumpBuffer) {
           this.jumpBuffer = this.jumpBuffer.slice(0, -1);
+          clearTimeout(this.jumpTimer);
+          if (this.jumpBuffer) this.jumpTimer = window.setTimeout(() => this.commitJump(), 900);
           this.updateStatus();
         } else this.prev();
         return true;
@@ -1871,11 +1881,13 @@ export class PresenterApp {
         return true;
       case 'Escape':
         if (this.jumpBuffer) {
+          clearTimeout(this.jumpTimer);
           this.jumpBuffer = '';
           this.updateStatus();
         } else if (this.s.tool !== 'pointer') this.setTool('pointer');
         else if (this.screen !== 'normal') this.setScreen('normal');
         else if (this.frozen) this.toggleFreeze();
+        else if (this.presenting) void this.stopPresentation();
         return true;
       case '[':
         this.stepSize(-1);

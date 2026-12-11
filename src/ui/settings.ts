@@ -110,7 +110,7 @@ export const DEFAULT_SETTINGS: Settings = {
     blurStrength: 10,
   },
   styles: {
-    pen: { color: '#e53935', size: SIZE_PRESETS.pen[1] },
+    pen: { color: '#e53935', size: SIZE_PRESETS.pen[0] },
     highlighter: { color: '#ffd400', size: SIZE_PRESETS.highlighter[1] },
     shape: { color: '#1e88e5', size: SIZE_PRESETS.shape[1] },
     text: { color: '#e53935', size: SIZE_PRESETS.text[1] },
